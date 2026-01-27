@@ -20,12 +20,14 @@ module physics_mesh_mod
   type physics_mesh_type
     integer :: ncol = 0
     integer :: nlev = 0
-    integer :: cell_start_2d(2) = 0
-    integer :: cell_count_2d(2) = 0
-    integer :: cell_start_3d(3) = 0
-    integer :: cell_count_3d(3) = 0
-    integer :: lev_start    (3) = 0
-    integer :: lev_count    (3) = 0
+    integer :: cell_start_2d    (2) = 0
+    integer :: cell_count_2d    (2) = 0
+    integer :: cell_start_3d    (3) = 0
+    integer :: cell_count_3d    (3) = 0
+    integer :: cell_start_3d_lev(3) = 0
+    integer :: cell_count_3d_lev(3) = 0
+    integer :: lev_start        (3) = 0
+    integer :: lev_count        (3) = 0
     real(r8) :: ptop = 0
     real(r8) :: ztop = 0
     real(r8) :: min_lon = 0

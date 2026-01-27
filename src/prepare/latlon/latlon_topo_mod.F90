@@ -160,11 +160,11 @@ contains
       tmp = global_max(proc%comm_model, max(dzsdx%absmax(), dzsdy%absmax()))
       if (proc%is_root()) call log_notice('Maximum topography slope angle before grad filter is ' // to_str(atan(tmp) * deg, 'F7.2') // ' deg.')
       call zs_grad_filter(block, lnd, gzs, dzsdx, dzsdy)
-      tmp = global_max(proc%comm_model, maxval(gzs%d / g))
-      if (proc%is_root()) call log_notice('Maximum zs is ' // to_str(tmp, 'F8.1') // ' m.')
       tmp = global_max(proc%comm_model, max(dzsdx%absmax(), dzsdy%absmax()))
       if (proc%is_root()) call log_notice('Maximum topography slope angle after grad filter is ' // to_str(atan(tmp) * deg, 'F7.2') // ' deg.')
     end if
+    tmp = global_max(proc%comm_model, maxval(gzs%d / g))
+    if (proc%is_root()) call log_notice('Maximum zs is ' // to_str(tmp, 'F8.1') // ' m.')
     end associate
 
   end subroutine latlon_topo_smooth

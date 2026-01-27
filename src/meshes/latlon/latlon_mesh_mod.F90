@@ -226,9 +226,15 @@ contains
     end do
     if (this%has_south_pole()) then
       this%area_cell(this%full_jds) = this%area_pole_cap / nlon
+      do j = 1, lat_hw_opt
+        this%area_cell(this%full_jds-j) = this%area_cell(this%full_jds+j)
+      end do
     end if
     if (this%has_north_pole()) then
       this%area_cell(this%full_jde) = this%area_pole_cap / nlon
+      do j = 1, lat_hw_opt
+        this%area_cell(this%full_jde+j) = this%area_cell(this%full_jde-j)
+      end do
     end if
 
     do j = this%half_jds, this%half_jde

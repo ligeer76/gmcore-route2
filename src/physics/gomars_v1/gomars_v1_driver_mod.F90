@@ -21,6 +21,7 @@ module gomars_v1_driver_mod
   use gomars_v1_namelist_mod
   use gomars_v1_objects_mod
   use gomars_v1_output_mod
+  use gomars_v1_restart_mod
   use gomars_v1_tracers_mod
   use gomars_v1_orbit_mod
   use gomars_v1_rad_mod
@@ -45,6 +46,9 @@ module gomars_v1_driver_mod
   public gomars_v1_p2d
   public gomars_v1_add_output
   public gomars_v1_output
+  public gomars_v1_add_restart
+  public gomars_v1_write_restart
+  public gomars_v1_read_restart
   public objects
 
 contains
@@ -74,7 +78,6 @@ contains
     ptrop      = ptop
     pstrat     = ptrop * 0.5_r8
     lnpstrat   = log(pstrat)
-    pstratk    = (pstrat / p0)**rd_o_cpd
     tsat_strat = dewpoint_temperature_mars(pstrat)
 
     if (present(model_root)) data_root = trim(model_root) // '/data/mars'

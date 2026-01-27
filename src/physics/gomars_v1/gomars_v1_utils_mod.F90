@@ -71,35 +71,35 @@ contains
         pt(i,k) = t(i,k) / pk(i,k)
       end do
 
-      ! Interpolate temperature on half levels.
+      ! Interpolate potential temperature on half levels.
       do k = 2, mesh%nlev - 1
-        slope = (t(i,k) - t(i,k-1)) / (lnp(i,k) - lnp(i,k-1))
-        t_lev(i,k) = t(i,k-1) + slope * (lnp_lev(i,k) - lnp(i,k-1))
+        slope = (pt(i,k) - pt(i,k-1)) / (lnp(i,k) - lnp(i,k-1))
+        pt_lev(i,k) = pt(i,k-1) + slope * (lnp_lev(i,k) - lnp(i,k-1))
       end do
 
-      ! Interpolate temperature on model top level.
+      ! Interpolate potential temperature on model top level.
       k = 1
-      slope = (t(i,k) - tstrat(i)) / (lnp(i,k) - lnpstrat)
-      t_lev(i,k) = tstrat(i) + slope * (lnp_lev(i,k) - lnpstrat)
+      slope = (pt(i,k) - ptstrat) / (lnp(i,k) - lnpstrat)
+      pt_lev(i,k) = ptstrat + slope * (lnp_lev(i,k) - lnpstrat)
 
       ! Extrapolate from above two model levels.
       k = mesh%nlev
-      slope = (t(i,k-1) - t(i,k-2)) / (lnp(i,k-1) - lnp(i,k-2))
-      t_lev(i,k) = t(i,k-1) + slope * (lnp_lev(i,k) - lnp(i,k-1))
+      slope = (pt(i,k-1) - pt(i,k-2)) / (lnp(i,k-1) - lnp(i,k-2))
+      pt_lev(i,k) = pt(i,k-1) + slope * (lnp_lev(i,k) - lnp(i,k-1))
 
-      ! Extrapolate temperature on model bottom level.
+      ! Extrapolate potential temperature on model bottom level.
       k = mesh%nlev + 1
-      slope = (t(i,k-1) - t(i,k-2)) / (lnp(i,k-1) - lnp(i,k-2))
-      t_lev(i,k) = t(i,k-1) + slope * (lnp_lev(i,k) - lnp(i,k-1))
+      slope = (pt(i,k-1) - pt(i,k-2)) / (lnp(i,k-1) - lnp(i,k-2))
+      pt_lev(i,k) = pt(i,k-1) + slope * (lnp_lev(i,k) - lnp(i,k-1))
 
-      ! Calculate potential temperature on half levels.
+      ! Calculate temperature on half levels.
       do k = 1, nlev + 1
-        pt_lev(i,k) = t_lev(i,k) / pk_lev(i,k)
+        t_lev(i,k) = pt_lev(i,k) * pk_lev(i,k)
       end do
 
       ! Update geopotential height thickness.
       do k = nlev, 1, -1
-        z_lev(i,k) = z_lev(i,k+1) + rd * t(i,k) * log(p_lev(i,k+1) / p_lev(i,k)) / g
+        z_lev(i,k) = z_lev(i,k+1) + rd * t(i,k) * (lnp_lev(i,k+1) - lnp_lev(i,k)) / g
       end do
       do k = 1, nlev
         z(i,k) = 0.5_r8 * (z_lev(i,k) + z_lev(i,k+1))

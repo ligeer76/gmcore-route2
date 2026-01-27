@@ -78,8 +78,10 @@ module adv_batch_mod
     type(latlon_field3d_type) qmfz
     ! Semi-Lagrangian variables
     type(latlon_field3d_type) u_frac
+    type(latlon_field3d_type) v_frac
     type(latlon_field3d_type) w_frac
     type(latlon_field3d_type) mfx_frac
+    type(latlon_field3d_type) mfy_frac
     type(latlon_field3d_type) mfz_frac
     type(latlon_field3d_type) cflx
     type(latlon_field3d_type) cfly
@@ -293,6 +295,18 @@ contains
         restart         =.false.                                             , &
         field           =this%u_frac                                         )
     end if
+    if (.not. this%passive) then
+      call append_field(this%fields                                          , &
+        name            =trim(this%name) // '_v_frac'                        , &
+        long_name       ='Fractional U wind component'                       , &
+        units           ='m s-1'                                             , &
+        loc             =locy                                                , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%v_frac                                         )
+    end if
     if (advection .and. nlev > 1 .and. locz /= 'none') then
       call append_field(this%fields                                          , &
         name            =trim(this%name) // '_w_frac'                        , &
@@ -316,6 +330,18 @@ contains
         output          ='h1'                                                , &
         restart         =.false.                                             , &
         field           =this%mfx_frac                                       )
+    end if
+    if (.not. this%passive .or. this%semilag) then
+      call append_field(this%fields                                          , &
+        name            =trim(this%name) // '_mfy_frac'                      , &
+        long_name       ='Fractional mass flux in y direction'               , &
+        units           ='Pa m-1 s-1'                                        , &
+        loc             =locy                                                , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%mfy_frac                                       )
     end if
     if ((.not. this%passive .or. this%semilag) .and. locz /= 'none') then
       call append_field(this%fields                                          , &
@@ -562,19 +588,20 @@ contains
 
   end subroutine adv_batch_accum_wind
 
-  subroutine adv_batch_calc_cflxy_mass(this, dt)
+  subroutine adv_batch_calc_cflxy_mass(this, u, v, cflx, cfly, u_frac, v_frac, dt)
 
     class(adv_batch_type), intent(inout) :: this
+    type(latlon_field3d_type), intent(in) :: u
+    type(latlon_field3d_type), intent(in) :: v
+    type(latlon_field3d_type), intent(inout) :: cflx
+    type(latlon_field3d_type), intent(inout) :: cfly
+    type(latlon_field3d_type), intent(inout) :: u_frac
+    type(latlon_field3d_type), intent(inout) :: v_frac
     real(r8), intent(in) :: dt
 
     integer i, j, k
 
-    associate (mesh   => this%mesh  , &
-               u      => this%u     , & ! in
-               v      => this%v     , & ! in
-               cflx   => this%cflx  , & ! out
-               cfly   => this%cfly  , & ! out
-               u_frac => this%u_frac)   ! out
+    associate (mesh => this%mesh)
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
         do i = mesh%half_ids - 1, mesh%half_ide
@@ -585,6 +612,7 @@ contains
       do j = mesh%half_jds - merge(0, 1, mesh%has_south_pole()), mesh%half_jde
         do i = mesh%full_ids, mesh%full_ide
           cfly%d(i,j,k) = v%d(i,j,k) * dt / mesh%de_lat(j)
+          v_frac%d(i,j,k) = v%d(i,j,k) - int(cfly%d(i,j,k)) * mesh%de_lat(j) / dt
         end do
       end do
     end do
@@ -592,7 +620,7 @@ contains
 
   end subroutine adv_batch_calc_cflxy_mass
 
-  subroutine adv_batch_calc_cflxy_tracer(this, mx, my, mfx, mfy, cflx, cfly, mfx_frac, dt)
+  subroutine adv_batch_calc_cflxy_tracer(this, mx, my, mfx, mfy, cflx, cfly, mfx_frac, mfy_frac, dt)
 
     class(adv_batch_type), intent(inout) :: this
     type(latlon_field3d_type), intent(inout) :: mx
@@ -602,6 +630,7 @@ contains
     type(latlon_field3d_type), intent(inout) :: cflx
     type(latlon_field3d_type), intent(inout) :: cfly
     type(latlon_field3d_type), intent(inout) :: mfx_frac
+    type(latlon_field3d_type), intent(inout) :: mfy_frac
     real(r8), intent(in) :: dt
 
     real(r8) mc, dm
@@ -645,11 +674,13 @@ contains
         do j = mesh%half_jds - merge(0, 1, mesh%has_south_pole()), mesh%half_jde
           do i = mesh%full_ids, mesh%full_ide
             dm = mfy%d(i,j,k) * mesh%le_lat(j) * dt
+            mfy_frac%d(i,j,k) = mfy%d(i,j,k)
             if (dm >= 0) then
               do l = j, mesh%full_jms, -1
                 mc = my%d(i,l,k) * mesh%area_cell(l)
                 if (dm < mc) exit
                 dm = dm - mc
+                mfy_frac%d(i,j,k) = mfy_frac%d(i,j,k) - my%d(i,l,k) * mesh%le_lon(l) / dt
               end do
               cfly%d(i,j,k) = j - l + dm / mc
             else
@@ -657,11 +688,16 @@ contains
                 mc = my%d(i,l,k) * mesh%area_cell(l)
                 if (-dm < mc) exit
                 dm = dm + mc
+                mfy_frac%d(i,j,k) = mfy_frac%d(i,j,k) + my%d(i,l,k) * mesh%le_lon(l) / dt
               end do
               cfly%d(i,j,k) = j + 1 - l + dm / mc
             end if
             ! Clip CFL number that are out of range. This should be very rare and in the polar region.
-            cfly%d(i,j,k) = min(max(cfly%d(i,j,k), -1.0_r8), 1.0_r8)
+            ! if (abs(cfly%d(i,j,k)) >= 1) then
+            !   print *, cfly%d(i,j,k)
+            !   call log_warning('cfly exceeds 1 at (' // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // ')!', __FILE__, __LINE__)
+            ! end if
+            ! cfly%d(i,j,k) = min(max(cfly%d(i,j,k), -1.0_r8), 1.0_r8)
           end do
         end do
       end do
@@ -712,7 +748,11 @@ contains
               cfly%d(i,j,k) = j + 1 - l + dm / mc
             end if
             ! Clip CFL number that are out of range. This should be very rare and in the polar region.
-            cfly%d(i,j,k) = min(max(cfly%d(i,j,k), -1.0_r8), 1.0_r8)
+            ! if (abs(cfly%d(i,j,k)) >= 1) then
+            !   print *, cfly%d(i,j,k)
+            !   call log_warning('cfly exceeds 1 at (' // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // ')!', __FILE__, __LINE__)
+            ! end if
+            ! cfly%d(i,j,k) = min(max(cfly%d(i,j,k), -1.0_r8), 1.0_r8)
           end do
         end do
       end do
@@ -851,15 +891,18 @@ contains
                u        => this%u       , & ! in
                v        => this%v       , & ! in
                mfx_frac => this%mfx_frac, & ! out
+               mfy_frac => this%mfy_frac, & ! out
+               u_frac   => this%u_frac  , & ! out
+               v_frac   => this%v_frac  , & ! out
                cflx     => this%cflx    , & ! out
                cfly     => this%cfly    , & ! out
                divx     => this%divx    , & ! out
                divy     => this%divy    )   ! out
     ! Calculate horizontal CFL number and divergence along each axis.
     if (this%passive) then
-      call this%calc_cflxy_tracer(m, m, mfx, mfy, cflx, cfly, mfx_frac, dt_opt)
+      call this%calc_cflxy_tracer(m, m, mfx, mfy, cflx, cfly, mfx_frac, mfy_frac, dt_opt)
     else
-      call this%calc_cflxy_mass(dt_opt)
+      call this%calc_cflxy_mass(u, v, cflx, cfly, u_frac, v_frac, dt_opt)
     end if
     if (this%scheme_h == 'ffsl') then
       call divx_operator(u, divx)

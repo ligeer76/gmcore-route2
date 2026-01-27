@@ -22,10 +22,10 @@ module gomars_v1_namelist_mod
   real(r8) :: icealb           = 0.4_r8    ! Albedo of surface water ice when albfeed is true.
   real(r8) :: icethresh_depth  = 5.0_r8    ! Ice depth threshold required to change albedo (um)
   integer  :: nsplit           = 1         ! Split number for microphysics
-  logical  :: microphysics     = .true.
+  logical  :: use_mp           = .true.
   logical  :: cloudon          = .false.
   logical  :: active_dust      = .true.
-  logical  :: co2scav          = .false.
+  logical  :: co2scav          = .true.
   logical  :: active_water     = .false.
   logical  :: albfeed          = .false.
   logical  :: latent_heat      = .false.
@@ -50,6 +50,7 @@ module gomars_v1_namelist_mod
     icealb                   , &
     icethresh_depth          , &
     nsplit                   , &
+    use_mp                   , &
     cloudon                  , &
     active_dust              , &
     co2scav                  , &

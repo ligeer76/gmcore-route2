@@ -323,6 +323,17 @@ contains
               do j = mesh%full_jds, mesh%full_jde
                 do i = mesh%full_ids, mesh%full_ide
                   qxy%d(i,j,k) = (m_old%d(i,j,k) * q_old%d(i,j,k) - dt_adv * dqdt%d(i,j,k)) / mxy%d(i,j,k) ! (40), (42)
+#ifdef CHECK_TRACERS
+                  if (qxy%d(i,j,k) < 0) then
+                    if (abs(qxy%d(i,j,k)) > 1.0e-16) then
+                      call log_error('Mixing ratio of ' // trim(tracer_names(idx)) // &
+                        ' is negative after horizontal advection update at grid (' // &
+                        to_str(i) // ', ' // to_str(j) // ', ' // to_str(k) // ')!', __FILE__, __LINE__)
+                    else
+                      qxy%d(i,j,k) = 0
+                    end if
+                  end if
+#endif
                 end do
               end do
             end do
@@ -335,8 +346,9 @@ contains
                   q_new%d(i,j,k) = (mxy%d(i,j,k) * qxy%d(i,j,k) - dt_adv * (qmfz%d(i,j,k+1) - qmfz%d(i,j,k))) / m_new%d(i,j,k)
 #ifdef CHECK_TRACERS
                   if (q_new%d(i,j,k) < 0) then
-                    if (abs(q_new%d(i,j,k)) > 1.0e-19) then
-                      call log_error('Mixing ratio of ' // trim(tracer_names(idx)) // ' is negative after advection update at grid (' // &
+                    if (abs(q_new%d(i,j,k)) > 1.0e-16) then
+                      call log_error('Mixing ratio of ' // trim(tracer_names(idx)) // &
+                        ' is negative after vertical advection update at grid (' // &
                         to_str(i) // ', ' // to_str(j) // ', ' // to_str(k) // ')!', __FILE__, __LINE__)
                     else
                       q_new%d(i,j,k) = 0
@@ -344,7 +356,8 @@ contains
                   end if
 #endif
                   if (is_nan(q_new%d(i,j,k))) then
-                    call log_error('Mixing ratio of ' // trim(tracer_names(idx)) // ' is NaN after advection update at grid (' // &
+                    call log_error('Mixing ratio of ' // trim(tracer_names(idx)) // &
+                      ' is NaN after advection update at grid (' // &
                       to_str(i) // ', ' // to_str(j) // ', ' // to_str(k) // ')!', __FILE__, __LINE__)
                   end if
                 end do

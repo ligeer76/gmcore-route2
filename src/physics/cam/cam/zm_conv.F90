@@ -643,7 +643,7 @@ contains
     lengath = 0
     ideep   = 0
     do i = 1, ncol
-      if (cape(i) > capelmt) then
+      if (cape(i) > capelmt .or. .true.) then
         lengath = lengath + 1
         ideep(lengath) = i
       end if

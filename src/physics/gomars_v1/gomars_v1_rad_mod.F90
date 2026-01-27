@@ -37,8 +37,8 @@ module gomars_v1_rad_mod
   real(r8), parameter :: tlimiti = 5.0e-3_r8
   real(r8), parameter :: maxexp  = 35.0_r8
   real(r8), parameter :: taumax  = 35.0_r8
-  ! Rayleigh scattering reference pressure in hPa.
-  real(r8), parameter :: pray0   = 9.423e+4_r8
+  ! Rayleigh scattering reference pressure (Pa).
+  real(r8), parameter :: pray0   = 9.423e+6_r8
 
   real(r8), allocatable, dimension(:) :: wnoi
   real(r8), allocatable, dimension(:) :: dwni
@@ -171,6 +171,41 @@ module gomars_v1_rad_mod
     300.0d0, &
     350.0d0]
 
+    real(r8), allocatable, dimension(:    ) :: pmid ! p_lev + p_lev
+    real(r8), allocatable, dimension(:    ) :: plev ! p     + p_lev
+    real(r8), allocatable, dimension(:    ) :: tmid ! t_lev + t_lev
+    real(r8), allocatable, dimension(:    ) :: tlev ! t     + t_lev
+    real(r8), allocatable, dimension(:    ) :: qh2o
+    real(r8), allocatable, dimension(:,:  ) :: qxvdst    , qxvcld
+    real(r8), allocatable, dimension(:,:  ) :: qsvdst    , qsvcld
+    real(r8), allocatable, dimension(:,:  ) :: gvdst     , gvcld
+    real(r8), allocatable, dimension(:,:  ) :: qxidst    , qxicld
+    real(r8), allocatable, dimension(:,:  ) :: qsidst    , qsicld
+    real(r8), allocatable, dimension(:,:  ) :: gidst     , gicld
+    real(r8), allocatable, dimension(:    ) :: qextrefdst, qextrefcld
+    real(r8), allocatable, dimension(:    ) :: taurefdst , taurefcld
+    real(r8), allocatable, dimension(:,:  ) :: taudst    , taucld
+    real(r8), allocatable, dimension(:,:,:) :: wbarv
+    real(r8), allocatable, dimension(:,:,:) :: cosbv
+    real(r8), allocatable, dimension(:,:,:) :: wbari
+    real(r8), allocatable, dimension(:,:,:) :: cosbi
+    real(r8), allocatable, dimension(:,:,:) :: dtauv
+    real(r8), allocatable, dimension(:,:,:) :: tauv
+    real(r8), allocatable, dimension(:,:,:) :: taucumv
+    real(r8), allocatable, dimension(:,:,:) :: dtaui
+    real(r8), allocatable, dimension(:,:,:) :: taui
+    real(r8), allocatable, dimension(:,:,:) :: taucumi
+    real(r8), allocatable, dimension(:    ) :: taucum
+    real(r8), allocatable, dimension(:,:  ) :: taugsurf
+    real(r8), allocatable, dimension(:    ) :: fluxdnv
+    real(r8), allocatable, dimension(:    ) :: fluxupv
+    real(r8), allocatable, dimension(:    ) :: fmnetv
+    real(r8), allocatable, dimension(:    ) :: fluxdni
+    real(r8), allocatable, dimension(:    ) :: fluxupi
+    real(r8), allocatable, dimension(:    ) :: fmneti
+    real(r8), allocatable, dimension(:    ) :: suntot
+    real(r8), allocatable, dimension(:    ) :: irtot
+
 contains
 
   subroutine gomars_v1_rad_init()
@@ -226,7 +261,7 @@ contains
       wnov  (is) = 0.5_r8 * (bwnv(is+1) + bwnv(is))
       dwnv  (is) = bwnv(is+1) - bwnv(is)
       wavev (is) = 1.0e+4_r8 / wnov(is)
-      tauray(is) = (8.7_r8 / g) * (1.527_r8 * (1.0 + 0.013 / wavev(is)**2)/ wavev(is)**4) / pray0
+      tauray(is) = (8.7_r8 / g) * (1.527_r8 * (1 + 0.013_r8 / wavev(is)**2)/ wavev(is)**4) / pray0
     end do
 
     ! Set infrared spectrum.
@@ -276,26 +311,115 @@ contains
 
     ptop = 10**pfgasref(1) * 100 ! Pa
 
+    ! Allocate work arrays.
+    allocate(pmid      (2*nlev+3                 ))
+    allocate(plev      (2*nlev+3                 ))
+    allocate(tmid      (2*nlev+3                 ))
+    allocate(tlev      (2*nlev+3                 ))
+    allocate(qh2o      (2*nlev+3                 ))
+    allocate(qxvdst    (2*nlev+4,nspectv         ))
+    allocate(qxvcld    (2*nlev+4,nspectv         ))
+    allocate(qsvdst    (2*nlev+4,nspectv         ))
+    allocate(qsvcld    (2*nlev+4,nspectv         ))
+    allocate(gvdst     (2*nlev+4,nspectv         ))
+    allocate(gvcld     (2*nlev+4,nspectv         ))
+    allocate(qxidst    (2*nlev+4,nspecti         ))
+    allocate(qxicld    (2*nlev+4,nspecti         ))
+    allocate(qsidst    (2*nlev+4,nspecti         ))
+    allocate(qsicld    (2*nlev+4,nspecti         ))
+    allocate(gidst     (2*nlev+4,nspecti         ))
+    allocate(gicld     (2*nlev+4,nspecti         ))
+    allocate(qextrefdst(2*nlev+4                 ))
+    allocate(qextrefcld(2*nlev+4                 ))
+    allocate(taurefdst (2*nlev+4                 ))
+    allocate(taurefcld (2*nlev+4                 ))
+    allocate(taudst    (2*nlev+4,2               ))
+    allocate(taucld    (2*nlev+4,2               ))
+    allocate(wbarv     (nlayrad ,nspectv,ngauss  ))
+    allocate(cosbv     (nlayrad ,nspectv,ngauss  ))
+    allocate(wbari     (nlayrad ,nspecti,ngauss  ))
+    allocate(cosbi     (nlayrad ,nspecti,ngauss  ))
+    allocate(dtauv     (nlayrad ,nspectv,ngauss  ))
+    allocate(tauv      (nlevrad ,nspectv,ngauss  ))
+    allocate(taucumv   (2*nlev+3,nspectv,ngauss  ))
+    allocate(dtaui     (nlayrad ,nspecti,ngauss  ))
+    allocate(taui      (nlevrad ,nspecti,ngauss  ))
+    allocate(taucumi   (2*nlev+3,nspecti,ngauss  ))
+    allocate(taucum    (2*nlev+3                 ))
+    allocate(taugsurf  (         nspectv,ngauss-1))
+    allocate(fluxdnv   (nlayrad                  ))
+    allocate(fluxupv   (nlayrad                  ))
+    allocate(fmnetv    (nlayrad                  ))
+    allocate(fluxdni   (nlayrad                  ))
+    allocate(fluxupi   (nlayrad                  ))
+    allocate(fmneti    (nlayrad                  ))
+    allocate(suntot    (2*nlev+3                 ))
+    allocate(irtot     (2*nlev+3                 ))
+
   end subroutine gomars_v1_rad_init
 
   subroutine gomars_v1_rad_final()
 
-    if (allocated(wnoi     )) deallocate(wnoi     )
-    if (allocated(dwni     )) deallocate(dwni     )
-    if (allocated(wavei    )) deallocate(wavei    )
-    if (allocated(wnov     )) deallocate(wnov     )
-    if (allocated(dwnv     )) deallocate(dwnv     )
-    if (allocated(wavev    )) deallocate(wavev    )
-    if (allocated(solar    )) deallocate(solar    )
-    if (allocated(tauray   )) deallocate(tauray   )
-    if (allocated(co2i     )) deallocate(co2i     )
-    if (allocated(co2v     )) deallocate(co2v     )
-    if (allocated(fzeroi   )) deallocate(fzeroi   )
-    if (allocated(fzerov   )) deallocate(fzerov   )
-    if (allocated(wv       )) deallocate(wv       )
-    if (allocated(wi       )) deallocate(wi       )
-    if (allocated(planckir )) deallocate(planckir )
-    if (allocated(pfgasref )) deallocate(pfgasref )
+    if (allocated(wnoi      )) deallocate(wnoi      )
+    if (allocated(dwni      )) deallocate(dwni      )
+    if (allocated(wavei     )) deallocate(wavei     )
+    if (allocated(wnov      )) deallocate(wnov      )
+    if (allocated(dwnv      )) deallocate(dwnv      )
+    if (allocated(wavev     )) deallocate(wavev     )
+    if (allocated(solar     )) deallocate(solar     )
+    if (allocated(tauray    )) deallocate(tauray    )
+    if (allocated(co2i      )) deallocate(co2i      )
+    if (allocated(co2v      )) deallocate(co2v      )
+    if (allocated(fzeroi    )) deallocate(fzeroi    )
+    if (allocated(fzerov    )) deallocate(fzerov    )
+    if (allocated(wv        )) deallocate(wv        )
+    if (allocated(wi        )) deallocate(wi        )
+    if (allocated(planckir  )) deallocate(planckir  )
+    if (allocated(pfgasref  )) deallocate(pfgasref  )
+
+    if (allocated(pmid      )) deallocate(pmid      )
+    if (allocated(plev      )) deallocate(plev      )
+    if (allocated(tmid      )) deallocate(tmid      )
+    if (allocated(tlev      )) deallocate(tlev      )
+    if (allocated(qh2o      )) deallocate(qh2o      )
+    if (allocated(qxvdst    )) deallocate(qxvdst    )
+    if (allocated(qxvcld    )) deallocate(qxvcld    )
+    if (allocated(qsvdst    )) deallocate(qsvdst    )
+    if (allocated(qsvcld    )) deallocate(qsvcld    )
+    if (allocated(gvdst     )) deallocate(gvdst     )
+    if (allocated(gvcld     )) deallocate(gvcld     )
+    if (allocated(qxidst    )) deallocate(qxidst    )
+    if (allocated(qxicld    )) deallocate(qxicld    )
+    if (allocated(qsidst    )) deallocate(qsidst    )
+    if (allocated(qsicld    )) deallocate(qsicld    )
+    if (allocated(gidst     )) deallocate(gidst     )
+    if (allocated(gicld     )) deallocate(gicld     )
+    if (allocated(qextrefdst)) deallocate(qextrefdst)
+    if (allocated(qextrefcld)) deallocate(qextrefcld)
+    if (allocated(taurefdst )) deallocate(taurefdst )
+    if (allocated(taurefcld )) deallocate(taurefcld )
+    if (allocated(taudst    )) deallocate(taudst    )
+    if (allocated(taucld    )) deallocate(taucld    )
+    if (allocated(wbarv     )) deallocate(wbarv     )
+    if (allocated(cosbv     )) deallocate(cosbv     )
+    if (allocated(wbari     )) deallocate(wbari     )
+    if (allocated(cosbi     )) deallocate(cosbi     )
+    if (allocated(dtauv     )) deallocate(dtauv     )
+    if (allocated(tauv      )) deallocate(tauv      )
+    if (allocated(taucumv   )) deallocate(taucumv   )
+    if (allocated(dtaui     )) deallocate(dtaui     )
+    if (allocated(taui      )) deallocate(taui      )
+    if (allocated(taucumi   )) deallocate(taucumi   )
+    if (allocated(taucum    )) deallocate(taucum    )
+    if (allocated(taugsurf  )) deallocate(taugsurf  )
+    if (allocated(fluxdnv   )) deallocate(fluxdnv   )
+    if (allocated(fluxupv   )) deallocate(fluxupv   )
+    if (allocated(fmnetv    )) deallocate(fmnetv    )
+    if (allocated(fluxdni   )) deallocate(fluxdni   )
+    if (allocated(fluxupi   )) deallocate(fluxupi   )
+    if (allocated(fmneti    )) deallocate(fmneti    )
+    if (allocated(suntot    )) deallocate(suntot    )
+    if (allocated(irtot     )) deallocate(irtot     )
 
   end subroutine gomars_v1_rad_final
 
@@ -304,41 +428,6 @@ contains
     type(gomars_v1_state_type), intent(inout) :: state
 
     integer i, k
-    real(r8), dimension(2*nlev+3                 ) :: pmid ! p_lev + p_lev
-    real(r8), dimension(2*nlev+3                 ) :: plev ! p     + p_lev
-    real(r8), dimension(2*nlev+3                 ) :: tmid ! t_lev + t_lev
-    real(r8), dimension(2*nlev+3                 ) :: tlev ! t     + t_lev
-    real(r8), dimension(2*nlev+3                 ) :: qh2o
-    real(r8), dimension(2*nlev+4,nspectv         ) :: qxvdst    , qxvcld
-    real(r8), dimension(2*nlev+4,nspectv         ) :: qsvdst    , qsvcld
-    real(r8), dimension(2*nlev+4,nspectv         ) :: gvdst     , gvcld
-    real(r8), dimension(2*nlev+4,nspecti         ) :: qxidst    , qxicld
-    real(r8), dimension(2*nlev+4,nspecti         ) :: qsidst    , qsicld
-    real(r8), dimension(2*nlev+4,nspecti         ) :: gidst     , gicld
-    real(r8), dimension(2*nlev+4                 ) :: qextrefdst, qextrefcld
-    real(r8), dimension(2*nlev+4                 ) :: taurefdst , taurefcld
-    real(r8), dimension(2*nlev+4,2               ) :: taudst    , taucld
-    real(r8), dimension(nlayrad ,nspectv,ngauss  ) :: wbarv
-    real(r8), dimension(nlayrad ,nspectv,ngauss  ) :: cosbv
-    real(r8), dimension(nlayrad ,nspecti,ngauss  ) :: wbari
-    real(r8), dimension(nlayrad ,nspecti,ngauss  ) :: cosbi
-    real(r8), dimension(nlayrad ,nspectv,ngauss  ) :: dtauv
-    real(r8), dimension(nlayrad ,nspectv,ngauss  ) :: tauv
-    real(r8), dimension(2*nlev+3,nspectv,ngauss  ) :: taucumv
-    real(r8), dimension(nlayrad ,nspecti,ngauss  ) :: dtaui
-    real(r8), dimension(nlayrad ,nspecti,ngauss  ) :: taui
-    real(r8), dimension(2*nlev+3,nspecti,ngauss  ) :: taucumi
-    real(r8), dimension(2*nlev+3                 ) :: taucum
-    ! Total gas opacity through the column for each spectral interval and each Gauss point
-    real(r8), dimension(         nspectv,ngauss-1) :: taugsurf
-    real(r8), dimension(nlayrad                  ) :: fluxdnv
-    real(r8), dimension(nlayrad                  ) :: fluxupv
-    real(r8), dimension(nlayrad                  ) :: fmnetv
-    real(r8), dimension(nlayrad                  ) :: fluxdni
-    real(r8), dimension(nlayrad                  ) :: fluxupi
-    real(r8), dimension(nlayrad                  ) :: fmneti
-    real(r8), dimension(2*nlev+3                 ) :: suntot
-    real(r8), dimension(2*nlev+3                 ) :: irtot
     real(r8) nfluxtopv, diffvt
     real(r8) nfluxtopi, albi, nonlte, ptstrat
 
@@ -486,7 +575,7 @@ contains
         qrad(i,k) = (suntot(2*k+3) * nonlte + irtot(2*k+3)) / (cpd * dp(i,k) / g * pk(i,k))
       end do
       ! Update stratospheric temperature.
-      nonlte = 2.2e2_r8 * pstrat / (1 + 2.2e2_r8 * pstrat)
+      nonlte = 2.2e2_r8 * ptrop / (1 + 2.2e2_r8 * ptrop)
       tstrat(i) = tstrat(i) + dt * (suntot(3) * nonlte + irtot(3)) / (cpd * ptrop / g)
     end do
     end associate
@@ -1253,14 +1342,15 @@ contains
       ap = sol * w0(l) * (g3(l) * (g1(l) - 1.0_r8 / cosz) + g2(l) * g4   ) / denom
 
       taumid = taucum(2*l+1)
-      cpmid = ap * exp(-min(taumid / cosz, maxexp))
-      cmmid = am * exp(-min(taumid / cosz, maxexp))
+      factor = exp(-min(taumid / cosz, maxexp))
+      cpmid = ap * factor
+      cmmid = am * factor
 
       fmidp(l) = x1(l) * ep + gamma(l) * x2(l) / ep + cpmid
       fmidm(l) = x1(l) * ep * gamma(l) + x2(l) / ep + cmmid
 
       ! Add the direct flux to the downwelling term.
-      fmidm(l) = fmidm(l) + cosz * sol * exp(-min(taumid / cosz, maxexp))
+      fmidm(l) = fmidm(l) + cosz * sol * factor
     end do
 
     ! Flux at the top layer
@@ -1290,15 +1380,16 @@ contains
     ap = sol * w0(l) * (g3(l) * (g1(l) - 1.0_r8 / cosz) + g2(l) * g4   ) / denom
 
     taumid = min(taucum(2*nlev+3), taumax)
-    cpmid = ap * exp(-min(taumid / cosz, maxexp))
-    cmmid = am * exp(-min(taumid / cosz, maxexp))
+    factor = exp(-min(taumid / cosz, maxexp))
+    cpmid = ap * factor
+    cmmid = am * factor
 
     fmidp(l) = x1(l) * ep + gamma(l) * x2(l) / ep + cpmid
     fmidm(l) = x1(l) * ep * gamma(l) + x2(l) / ep + cmmid
 
     diffv = fmidm(l)
 
-    fmidm(l) = fmidm(l) + cosz * sol * exp(-min(taumid / cosz, maxexp))
+    fmidm(l) = fmidm(l) + cosz * sol * factor
 
   end subroutine gfluxv
 
@@ -1729,7 +1820,7 @@ contains
       x2(l) = x(i-1) - x(i)
 
       if (x2(l) /= 0) then
-        if (abs(x2(l) / (x(i-1) + 1.0e-20_r8)) < 1.0e-30) x2(l) = 0
+        if (abs(x2(l) / (x(i-1) + 1.0e-20_r8)) < 1.0e-30_r8) x2(l) = 0
       end if
     end do
 
@@ -1739,9 +1830,9 @@ contains
 
     ! Interpolate the CO2 K-coefficients to the current P, T values.
 
-    real(r8), intent(in ) :: p          ! FIXME: Check units.
-    real(r8), intent(in ) :: t
-    real(r8), intent(in ) :: qh2o
+    real(r8), intent(in ) :: p          ! Pressure (Pa)
+    real(r8), intent(in ) :: t          ! Temperature (K)
+    real(r8), intent(in ) :: qh2o       ! Mixing ratio of water vapor (kg kg-1)
     real(r8), intent(out) :: coef(4)
     integer , intent(out) :: idx_t      ! Temperature-grid index
     integer , intent(out) :: idx_p      ! Pressure-grid index
@@ -1757,16 +1848,13 @@ contains
     if (t <= tgasref(1)) then
       idx_t = 1
     else
-      idx_t = 0
+      idx_t = ntref - 1
       do i = 1, ntref - 1
         if (t > tgasref(i) .and. t <= tgasref(i+1)) then
           idx_t = i
           exit
         end if
       end do
-      if (idx_t == 0) then
-        idx_t = ntref - 1
-      end if
     end if
     ct = (t - tgasref(idx_t)) / (tgasref(idx_t+1) - tgasref(idx_t))
 
@@ -1774,16 +1862,13 @@ contains
     ! requested pressure.  If the requested pressure is outside
     ! the P-grid, set up to extrapolate from the appropiate end.
     plog = log10(p / 100) ! hPa
-    idx_p = 0
+    idx_p = npint - 1
     do i = 2, npint - 1
       if (plog <= pfgasref(i)) then
         idx_p = i - 1
         exit
       end if
     end do
-    if (idx_p == 0) then
-      idx_p = npint - 1
-    end if
     cp = (plog - pfgasref(idx_p)) / (pfgasref(idx_p+1) - pfgasref(idx_p))
 
     ! Fill the interpolation coefficients.
@@ -1798,6 +1883,7 @@ contains
       idx_h2o = 1
       wratio = 0
     else if (qh2o >= wrefh2o(nrefh2o)) then
+      call log_error('qh2o exceeds wrefh2o!', __FILE__, __LINE__)
       idx_h2o = nrefh2o
       wratio = 0
     else

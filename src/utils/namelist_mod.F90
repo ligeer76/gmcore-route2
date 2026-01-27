@@ -145,7 +145,7 @@ module namelist_mod
   ! Filter settings
   real(r8)        :: filter_wave_speed        = 300.0_r8
   real(r8)        :: filter_coef_a            = 3.8_r8
-  real(r8)        :: filter_coef_b            = 0.3_r8
+  real(r8)        :: filter_coef_b            = 0.5_r8
   real(r8)        :: filter_coef_c            = 0.0_r8
   real(r8)        :: filter_gauss_sigma       = 8.8_r8
   real(r8)        :: filter_min_width         = 3.8_r8
@@ -374,6 +374,9 @@ contains
     close(10)
 
     if (planet == 'mars') then
+      lon_hw = 4
+      lat_hw = 4
+      hybrid_coord_p0 = 701
       topo_type = 'mola32'
       div_damp_pole = min(div_damp_pole, 10.0_r8)
     end if

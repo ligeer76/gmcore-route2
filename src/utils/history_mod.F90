@@ -353,6 +353,8 @@ contains
     ! Filter parameters
     call fiona_add_var('h1', 'fw', long_name='Filter width', units='', dim_names=['lat'])
 
+    call physics_add_output('h1')
+
   end subroutine history_setup_h1
 
   subroutine history_write_h1(itime)
@@ -404,6 +406,7 @@ contains
       ! Filter parameters
       call fiona_output('h1', 'fw', blocks(iblk)%big_filter%width_lon(mesh%full_jds:mesh%full_jde), start=[mesh%full_jds], count=[mesh%full_nlat])
       end associate
+      call physics_output('h1', iblk)
     end do
 
     call fiona_end_output('h1', keep_dataset=.true.)

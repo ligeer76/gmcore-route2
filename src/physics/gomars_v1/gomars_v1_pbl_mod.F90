@@ -33,7 +33,7 @@ module gomars_v1_pbl_mod
   ! Mixing parameters
   real(r8), parameter :: Sm     = 0.393_r8
   real(r8), parameter :: Sh     = 0.493_r8
-  real(r8), parameter :: sqrtGM = sqrt(0.153_r8)
+  real(r8), parameter :: Gm     = 0.153_r8
 
 contains
 
@@ -105,28 +105,28 @@ contains
       ! Calculate eddy mixing coefficients.
       do k = 2, mesh%nlev ! Loop on half levels excluding top and bottom.
         ! Calculate mixing length.
-        ml2 = (ml0 * ka * h_lev(k) / (ml0 + ka * h_lev(k)))**2
+        ml2       = (ml0 * ka * h_lev(k) / (ml0 + ka * h_lev(k)))**2
         ! Calculate gradient Richardson number.
-        dudz    = -(u (i,k) - u (i,k-1)) / dz_lev(i,k)
-        dvdz    = -(v (i,k) - v (i,k-1)) / dz_lev(i,k)
-        dptdz   = -(pt(i,k) - pt(i,k-1)) / dz_lev(i,k)
+        dudz      = (u (i,k-1) - u (i,k)) / dz_lev(i,k)
+        dvdz      = (v (i,k-1) - v (i,k)) / dz_lev(i,k)
+        dptdz     = (pt(i,k-1) - pt(i,k)) / dz_lev(i,k)
         ! Smooth the wind shear,
         shr2(i,k) = shr2(i,k) - (shr2(i,k) - dudz**2 - dvdz**2) * dt / 1.0e4_r8
-        shr       = sqrt(shr2(i,k))
         ri  (i,k) = g / pt_lev(i,k) * dptdz / (shr2(i,k) + 1.0e-9_r8)
         ! Calculate neutral eddy coefficients.
-        km0 = Sm * ml2 * shr / sqrtGM
-        kh0 = Sh * ml2 * shr / sqrtGM
+        shr       = sqrt(shr2(i,k) / Gm)
+        km0       = Sm * ml2 * shr
+        kh0       = Sh * ml2 * shr
         ! Calculate eddy mixing coefficients.
         if (ri(i,k) <= 0) then
-          km(i,k) = km0 * (1 - 15 * ri(i,k))**0.25_r8
-          kh(i,k) = kh0 * (1 - 15 * ri(i,k))**0.50_r8
+          km(i,k) = km0 * (1 - 15.0_r8 * ri(i,k))**0.25_r8
+          kh(i,k) = kh0 * (1 - 15.0_r8 * ri(i,k))**0.50_r8
         else
           km(i,k) = km0 * (1 - ri(i,k) / ric)
           kh(i,k) = kh0 * (1 - ri(i,k) / ric)
         end if
         ! Limit the coefficients.
-        kmin = merge(0.1_r8, 0.001_r8, h_lev(k) < 300)
+        kmin    = merge(0.1_r8, 0.001_r8, h_lev(k) < 300)
         km(i,k) = max(km(i,k), kmin)
         kh(i,k) = max(kh(i,k), kmin)
       end do
@@ -139,11 +139,13 @@ contains
       rib = g * dpt * h(nlev) / (pt(i,nlev) * wsp**2 + 1.0e-9_r8)
       ! Calculate the stability functions.
       if (rib >= 0) then
-        fm = 1.0_r8 / (1 + 10 * rib / sqrt(1 + 5 * rib))
-        fh = 1.0_r8 / (1 + 15 * rib / sqrt(1 + 5 * rib))
+        ! Stable and neutral case:
+        fm = 1.0_r8 / (1 + 10.0_r8 * rib / sqrt(1 + 5.0_r8 * rib))
+        fh = 1.0_r8 / (1 + 15.0_r8 * rib / sqrt(1 + 5.0_r8 * rib))
       else
-        fm = sqrt(1 - 16 * rib)
-        fh = sqrt(1 - 64 * rib)
+        ! Unstable case:
+        fm = sqrt(1 - 16.0_r8 * rib)
+        fh = sqrt(1 - 64.0_r8 * rib)
       end if
       ! Calculate the drag coefficients.
       cdm(i) = fm * (ka / lnzz)**2
@@ -155,9 +157,8 @@ contains
       ! ------------------------------------------------------------------------
       ! Diagnose the surface stress and heat fluxes.
       rhos      =  dry_air_density(ts(i), ps(i))
-      alpha     =  atan2(v(i,nlev), u(i,nlev))
-      taux  (i) =  rhos * ustar(i)**2 * cos(alpha)
-      tauy  (i) =  rhos * ustar(i)**2 * sin(alpha)
+      taux  (i) =  rhos * ustar(i)**2 * u(i,nlev) / wsp
+      tauy  (i) =  rhos * ustar(i)**2 * v(i,nlev) / wsp
       ht_pbl(i) = -rhos * cpd * ustar(i) * tstar(i)
       rhouch(i) =  rhos * cpd * ustar(i) * cdh  (i)
       ! ------------------------------------------------------------------------
@@ -165,37 +166,35 @@ contains
       ! avoid the formation of low-lying clouds in summer above the north permanent cap.
       ! FIXME: 难道不考虑地表可用水量？
       qsat = water_vapor_saturation_mixing_ratio_mars(tg(i), ps(i))
-      coef = merge(0.0_r8, 1.0_r8, qsat > q(i,nlev,iMa_vap))
+      coef = merge(0.0_r8, 0.0_r8, qsat > q(i,nlev,iMa_vap))
       ! ------------------------------------------------------------------------
       ! Solve the implicit diffusion equations.
+      ! Momentum
+      kdf       = km(i,:)
+      bnd       = dt / dz(i,nlev) * sqrt(cdm(i)) * ustar(i)
+      rhs       = 0
       ! - Zonal wind
-      kdf    = km(i,:)
-      bnd    = dt / dz(i,nlev) * sqrt(cdm(i)) * ustar(i)
-      rhs    = 0
-      var    = rho(i,:) * u(i,:)
+      var       = rho(i,:) * u(i,:)
       call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      u(i,:) = var / rho(i,:)
+      u(i,:)    = var / rho(i,:)
       ! - Meridional wind
-      kdf    = km(i,:)
-      bnd    = dt / dz(i,nlev) * sqrt(cdm(i)) * ustar(i)
-      rhs    = 0
-      var    = rho(i,:) * v(i,:)
+      var       = rho(i,:) * v(i,:)
       call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      v(i,:) = var / rho(i,:)
-      ! - Potential temperature
-      kdf    = kh(i,:)
-      bnd    = dt / dz(i,nlev) * cdh(i) * ustar(i)
-      rhs    = rho(i,:) * qrad(i,:) * dt
-      var    = rho(i,:) * pt(i,:)
+      v(i,:)    = var / rho(i,:)
+      ! Potential temperature
+      kdf       = kh(i,:)
+      bnd       = dt / dz(i,nlev) * cdh(i) * ustar(i)
+      rhs       = rho(i,:) * qrad(i,:) * dt
+      var       = rho(i,:) * pt(i,:)
       rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * rho(i,nlev) * cdh(i) * ustar(i) * tg(i)
       call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      pt(i,:) = var / rho(i,:)
-      ! - Water vapor
-      kdf    = kh(i,:)
-      bnd    = dt / dz(i,nlev) * ustar(i) * cdh(i) * coef
-      rhs    = 0
-      var    = rho(i,:) * q(i,:,iMa_vap)
-      rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * rho(i,nlev) * ustar(i) * cdh(i) * coef * qsat
+      pt(i,:)   = var / rho(i,:)
+      ! Water vapor
+      kdf       = kh(i,:)
+      bnd       = dt / dz(i,nlev) * ustar(i) * cdh(i) * coef
+      rhs       = 0
+      var       = rho(i,:) * q(i,:,iMa_vap)
+      rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * rho(i,nlev) * cdh(i) * ustar(i) * qsat * coef
       call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
       q(i,:,iMa_vap) = var / rho(i,:)
       ! ------------------------------------------------------------------------

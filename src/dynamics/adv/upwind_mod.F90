@@ -37,14 +37,16 @@ contains
     type(latlon_field3d_type), intent(inout) :: mfy
     real(r8), intent(in) :: dt
 
-    integer ks, ke, i, j, k, iu, ci
-    real(r8) cf, mr
+    integer ks, ke, i, j, k, iu, ju, ci
+    real(r8) mr
 
     call perf_start('upwind_calc_mass_hflx')
 
     associate (mesh   => m%mesh      , &
                cflx   => batch%cflx  , & ! in
+               cfly   => batch%cfly  , & ! in
                u_frac => batch%u_frac, & ! in
+               v_frac => batch%v_frac, & ! in
                u      => batch%u     , & ! in
                v      => batch%v     )   ! in
     select case (batch%loc)
@@ -55,10 +57,9 @@ contains
       case (0)
         if (batch%semilag) then
           do k = ks, ke
-            do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
-              do i = mesh%half_ids, mesh%half_ide
+            do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole + merge(0, 1, mesh%has_north_pole())
+              do i = mesh%half_ids - 1, mesh%half_ide
                 ci = int(cflx%d(i,j,k))
-                cf = cflx%d(i,j,k) - ci
                 if (abs(cflx%d(i,j,k)) < 1.0e-16_r8) then
                   mfx%d(i,j,k) = 0
                 else if (cflx%d(i,j,k) > 0) then
@@ -73,29 +74,100 @@ contains
               end do
             end do
           end do
+          do k = ks, ke
+            do j = mesh%half_jds - merge(0, 1, mesh%has_south_pole()), mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide + 1
+                ci = int(cfly%d(i,j,k))
+                if (abs(cfly%d(i,j,k)) < 1.0e-16_r8) then
+                  mfy%d(i,j,k) = 0
+                else if (cfly%d(i,j,k) > 0) then
+                  ju = j - ci
+                  mr = 0.5_r8 * (m%d(i,ju,k) + m%d(i,ju+1,k))
+                  mfy%d(i,j,k) = v_frac%d(i,j,k) * mr + sum(m%d(i,ju+1:j  ,k)) * mesh%de_lat(j) / dt
+                else
+                  ju = j - ci + 1
+                  mr = 0.5_r8 * (m%d(i,ju-1,k) + m%d(i,ju,k))
+                  mfy%d(i,j,k) = v_frac%d(i,j,k) * mr - sum(m%d(i,j+1:ju-1,k)) * mesh%de_lat(j) / dt
+                end if
+              end do
+            end do
+          end do
         else
           do k = ks, ke
-            do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
-              do i = mesh%half_ids, mesh%half_ide
-                mfx%d(i,j,k) = 0.5_r8 * (m%d(i-1,j,k) + m%d(i,j,k)) * u%d(i,j,k)
+            do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole + merge(0, 1, mesh%has_north_pole())
+              do i = mesh%half_ids - 1, mesh%half_ide
+                mfx%d(i,j,k) = 0.5_r8 * (m%d(i,j,k) + m%d(i+1,j,k)) * u%d(i,j,k)
+              end do
+            end do
+          end do
+          do k = ks, ke
+            do j = mesh%half_jds - merge(0, 1, mesh%has_south_pole()), mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide + 1
+                mfy%d(i,j,k) = 0.5_r8 * (m%d(i,j,k) + m%d(i,j+1,k)) * v%d(i,j,k)
               end do
             end do
           end do
         end if
-        do k = ks, ke
-          do j = mesh%half_jds, mesh%half_jde
-            do i = mesh%full_ids, mesh%full_ide
-              mfy%d(i,j,k) = 0.5_r8 * (m%d(i,j-1,k) + m%d(i,j,k)) * v%d(i,j,k)
+      case (1)
+        if (batch%semilag) then
+          do k = ks, ke
+            do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole + merge(0, 1, mesh%has_north_pole())
+              do i = mesh%half_ids - 1, mesh%half_ide
+                ci = int(cflx%d(i,j,k))
+                if (abs(cflx%d(i,j,k)) < 1.0e-16_r8) then
+                  mfx%d(i,j,k) = 0
+                else if (cflx%d(i,j,k) > 0) then
+                  iu = i - ci
+                  mr = upwind1(sign(1.0_r8, u%d(i,j,k)), upwind_wgt, m%d(iu:iu+1,j,k))
+                  mfx%d(i,j,k) = u_frac%d(i,j,k) * mr + sum(m%d(iu+1:i  ,j,k)) * mesh%de_lon(j) / dt
+                else
+                  iu = i - ci + 1
+                  mr = upwind1(sign(1.0_r8, u%d(i,j,k)), upwind_wgt, m%d(iu-1:iu,j,k))
+                  mfx%d(i,j,k) = u_frac%d(i,j,k) * mr - sum(m%d(i+1:iu-1,j,k)) * mesh%de_lon(j) / dt
+                end if
+              end do
             end do
           end do
-        end do
-      case (3)
-        if (batch%semilag) then
+          do k = ks, ke
+            do j = mesh%half_jds - merge(0, 1, mesh%has_south_pole()), mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide + 1
+                ci = int(cfly%d(i,j,k))
+                if (abs(cfly%d(i,j,k)) < 1.0e-16_r8) then
+                  mfy%d(i,j,k) = 0
+                else if (cfly%d(i,j,k) > 0) then
+                  ju = j - ci
+                  mr = upwind1(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,ju:ju+1,k))
+                  mfy%d(i,j,k) = v_frac%d(i,j,k) * mr + sum(m%d(i,ju+1:j  ,k)) * mesh%de_lat(j) / dt
+                else
+                  ju = j - ci + 1
+                  mr = upwind1(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,ju-1:ju,k))
+                  mfy%d(i,j,k) = v_frac%d(i,j,k) * mr - sum(m%d(i,j+1:ju-1,k)) * mesh%de_lat(j) / dt
+                end if
+              end do
+            end do
+          end do
+        else
           do k = ks, ke
             do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
               do i = mesh%half_ids, mesh%half_ide
+                mfx%d(i,j,k) = upwind1(sign(1.0_r8, u%d(i,j,k)), upwind_wgt, m%d(i:i+1,j,k)) * u%d(i,j,k)
+              end do
+            end do
+          end do
+          do k = ks, ke
+            do j = mesh%half_jds, mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide
+                mfy%d(i,j,k) = upwind1(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,j:j+1,k)) * v%d(i,j,k)
+              end do
+            end do
+          end do
+        end if
+      case (3)
+        if (batch%semilag) then
+          do k = ks, ke
+            do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole + merge(0, 1, mesh%has_north_pole())
+              do i = mesh%half_ids - 1, mesh%half_ide
                 ci = int(cflx%d(i,j,k))
-                cf = cflx%d(i,j,k) - ci
                 if (abs(cflx%d(i,j,k)) < 1.0e-16_r8) then
                   mfx%d(i,j,k) = 0
                 else if (cflx%d(i,j,k) > 0) then
@@ -110,6 +182,24 @@ contains
               end do
             end do
           end do
+          do k = ks, ke
+            do j = mesh%half_jds - merge(0, 1, mesh%has_south_pole()), mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide + 1
+                ci = int(cfly%d(i,j,k))
+                if (abs(cfly%d(i,j,k)) < 1.0e-16_r8) then
+                  mfy%d(i,j,k) = 0
+                else if (cfly%d(i,j,k) > 0) then
+                  ju = j - ci
+                  mr = upwind3(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,ju-1:ju+2,k))
+                  mfy%d(i,j,k) = v_frac%d(i,j,k) * mr + sum(m%d(i,ju+1:j  ,k)) * mesh%de_lat(j) / dt
+                else
+                  ju = j - ci + 1
+                  mr = upwind3(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,ju-2:ju+1,k))
+                  mfy%d(i,j,k) = v_frac%d(i,j,k) * mr - sum(m%d(i,j+1:ju-1,k)) * mesh%de_lat(j) / dt
+                end if
+              end do
+            end do
+          end do
         else
           do k = ks, ke
             do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
@@ -118,21 +208,20 @@ contains
               end do
             end do
           end do
-        end if
-        do k = ks, ke
-          do j = mesh%half_jds, mesh%half_jde
-            do i = mesh%full_ids, mesh%full_ide
-              mfy%d(i,j,k) = upwind3(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,j-1:j+2,k)) * v%d(i,j,k)
+          do k = ks, ke
+            do j = mesh%half_jds, mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide
+                mfy%d(i,j,k) = upwind3(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,j-1:j+2,k)) * v%d(i,j,k)
+              end do
             end do
           end do
-        end do
+        end if
       case (5)
         if (batch%semilag) then
           do k = ks, ke
-            do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
-              do i = mesh%half_ids, mesh%half_ide
+            do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole + merge(0, 1, mesh%has_north_pole())
+              do i = mesh%half_ids - 1, mesh%half_ide
                 ci = int(cflx%d(i,j,k))
-                cf = cflx%d(i,j,k) - ci
                 if (abs(cflx%d(i,j,k)) < 1.0e-16_r8) then
                   mfx%d(i,j,k) = 0
                 else if (cflx%d(i,j,k) > 0) then
@@ -147,6 +236,24 @@ contains
               end do
             end do
           end do
+          do k = ks, ke
+            do j = mesh%half_jds - merge(0, 1, mesh%has_south_pole()), mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide + 1
+                ci = int(cfly%d(i,j,k))
+                if (abs(cfly%d(i,j,k)) < 1.0e-16_r8) then
+                  mfy%d(i,j,k) = 0
+                else if (cfly%d(i,j,k) > 0) then
+                  ju = j - ci
+                  mr = upwind5(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,ju-2:ju+3,k))
+                  mfy%d(i,j,k) = v_frac%d(i,j,k) * mr + sum(m%d(i,ju+1:j  ,k)) * mesh%de_lat(j) / dt
+                else
+                  ju = j - ci + 1
+                  mr = upwind5(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,ju-3:ju+2,k))
+                  mfy%d(i,j,k) = v_frac%d(i,j,k) * mr - sum(m%d(i,j+1:ju-1,k)) * mesh%de_lat(j) / dt
+                end if
+              end do
+            end do
+          end do
         else
           do k = ks, ke
             do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
@@ -155,18 +262,16 @@ contains
               end do
             end do
           end do
-        end if
-        do k = ks, ke
-          do j = mesh%half_jds, mesh%half_jde
-            do i = mesh%full_ids, mesh%full_ide
-              mfy%d(i,j,k) = upwind5(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,j-2:j+3,k)) * v%d(i,j,k)
+          do k = ks, ke
+            do j = mesh%half_jds, mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide
+                mfy%d(i,j,k) = upwind5(sign(1.0_r8, v%d(i,j,k)), upwind_wgt, m%d(i,j-2:j+3,k)) * v%d(i,j,k)
+              end do
             end do
           end do
-        end do
+        end if
       end select
     end select
-    call fill_halo(mfx, east_halo=.false., south_halo=.false., async=.true.)
-    call fill_halo(mfy, west_halo=.false., north_halo=.false., async=.true.)
     end associate
 
     call perf_stop('upwind_calc_mass_hflx')
@@ -181,22 +286,24 @@ contains
     type(latlon_field3d_type), intent(inout) :: qmfy
     real(r8), intent(in) :: dt
 
-    integer ks, ke, i, j, k, iu, ci
-    real(r8) cf, qr
+    integer ks, ke, i, j, k, iu, ju, ci
+    real(r8) qr
 
     call perf_start('upwind_calc_tracer_hflx')
 
     associate (mesh     => q%mesh        , &
                cflx     => batch%cflx    , & ! in
+               cfly     => batch%cfly    , & ! in
                m        => batch%m       , & ! in
                mfx_frac => batch%mfx_frac, & ! in
+               mfy_frac => batch%mfy_frac, & ! in
                mfx      => batch%mfx     , & ! in
                mfy      => batch%mfy     )   ! in
     select case (batch%loc)
     case ('cell', 'lev')
       ks = merge(mesh%full_kds, mesh%half_kds, batch%loc == 'cell')
       ke = merge(mesh%full_kde, mesh%half_kde, batch%loc == 'cell')
-      select case (upwind_order_h)
+      select case (upwind_order)
       case (0)
         do k = ks, ke
           do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
@@ -229,7 +336,6 @@ contains
             do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
               do i = mesh%half_ids, mesh%half_ide
                 ci = int(cflx%d(i,j,k))
-                cf = cflx%d(i,j,k) - ci
                 if (abs(cflx%d(i,j,k)) < 1.0e-16_r8) then
                   qmfx%d(i,j,k) = 0
                 else if (cflx%d(i,j,k) > 0) then
@@ -244,6 +350,24 @@ contains
               end do
             end do
           end do
+          do k = ks, ke
+            do j = mesh%half_jds, mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide
+                ci = int(cfly%d(i,j,k))
+                if (abs(cfly%d(i,j,k)) < 1.0e-16_r8) then
+                  qmfy%d(i,j,k) = 0
+                else if (cfly%d(i,j,k) > 0) then
+                  ju = j - ci
+                  qr = upwind3(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt, q%d(i,ju-1:ju+2,k))
+                  qmfy%d(i,j,k) = mfy_frac%d(i,j,k) * qr + sum(m%d(i,ju+1:j  ,k) * q%d(i,ju+1:j  ,k)) * mesh%de_lat(j) / dt
+                else
+                  ju = j - ci + 1
+                  qr = upwind3(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt, q%d(i,ju-2:ju+1,k))
+                  qmfy%d(i,j,k) = mfy_frac%d(i,j,k) * qr - sum(m%d(i,j+1:ju-1,k) * q%d(i,j+1:ju-1,k)) * mesh%de_lat(j) / dt
+                end if
+              end do
+            end do
+          end do
         else
           do k = ks, ke
             do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
@@ -252,21 +376,20 @@ contains
               end do
             end do
           end do
-        end if
-        do k = ks, ke
-          do j = mesh%half_jds, mesh%half_jde
-            do i = mesh%full_ids, mesh%full_ide
-              qmfy%d(i,j,k) = upwind3(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt, q%d(i,j-1:j+2,k)) * mfy%d(i,j,k)
+          do k = ks, ke
+            do j = mesh%half_jds, mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide
+                qmfy%d(i,j,k) = upwind3(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt, q%d(i,j-1:j+2,k)) * mfy%d(i,j,k)
+              end do
             end do
           end do
-        end do
+        end if
       case (5)
         if (batch%semilag) then
           do k = ks, ke
             do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
               do i = mesh%half_ids, mesh%half_ide
                 ci = int(cflx%d(i,j,k))
-                cf = cflx%d(i,j,k) - ci
                 if (abs(cflx%d(i,j,k)) < 1.0e-16_r8) then
                   qmfx%d(i,j,k) = 0
                 else if (cflx%d(i,j,k) > 0) then
@@ -281,6 +404,24 @@ contains
               end do
             end do
           end do
+          do k = ks, ke
+            do j = mesh%half_jds, mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide
+                ci = int(cfly%d(i,j,k))
+                if (abs(cfly%d(i,j,k)) < 1.0e-16_r8) then
+                  qmfy%d(i,j,k) = 0
+                else if (cfly%d(i,j,k) > 0) then
+                  ju = j - ci
+                  qr = upwind5(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt, q%d(i,ju-2:ju+3,k))
+                  qmfy%d(i,j,k) = mfy_frac%d(i,j,k) * qr + sum(m%d(i,ju+1:j  ,k) * q%d(i,ju+1:j  ,k)) * mesh%de_lat(j) / dt
+                else
+                  ju = j - ci + 1
+                  qr = upwind5(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt, q%d(i,ju-3:ju+2,k))
+                  qmfy%d(i,j,k) = mfy_frac%d(i,j,k) * qr - sum(m%d(i,j+1:ju-1,k) * q%d(i,j+1:ju-1,k)) * mesh%de_lat(j) / dt
+                end if
+              end do
+            end do
+          end do
         else
           do k = ks, ke
             do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
@@ -289,14 +430,14 @@ contains
               end do
             end do
           end do
-        end if
-        do k = ks, ke
-          do j = mesh%half_jds, mesh%half_jde
-            do i = mesh%full_ids, mesh%full_ide
-              qmfy%d(i,j,k) = upwind5(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt, q%d(i,j-2:j+3,k)) * mfy%d(i,j,k)
+          do k = ks, ke
+            do j = mesh%half_jds, mesh%half_jde
+              do i = mesh%full_ids, mesh%full_ide
+                qmfy%d(i,j,k) = upwind5(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt, q%d(i,j-2:j+3,k)) * mfy%d(i,j,k)
+              end do
             end do
           end do
-        end do
+        end if
       end select
     case ('vtx')
       ks = mesh%full_kds
@@ -308,7 +449,6 @@ contains
             do j = mesh%half_jds, mesh%half_jde
               do i = mesh%full_ids, mesh%full_ide
                 ci = int(cflx%d(i,j,k))
-                cf = cflx%d(i,j,k) - ci
                 if (abs(cflx%d(i,j,k)) < 1.0e-16_r8) then
                   qmfx%d(i,j,k) = 0
                 else if (cflx%d(i,j,k) > 0) then
@@ -331,14 +471,14 @@ contains
               end do
             end do
           end do
-        end if
-        do k = ks, ke
-          do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
-            do i = mesh%half_ids, mesh%half_ide
-              qmfy%d(i,j,k) = upwind3(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt_pv, q%d(i,j-1:j+2,k)) * mfy%d(i,j,k)
+          do k = ks, ke
+            do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
+              do i = mesh%half_ids, mesh%half_ide
+                qmfy%d(i,j,k) = upwind3(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt_pv, q%d(i,j-1:j+2,k)) * mfy%d(i,j,k)
+              end do
             end do
           end do
-        end do
+        end if
       case (5)
         if (batch%semilag) then
 
@@ -350,14 +490,14 @@ contains
               end do
             end do
           end do
-        end if
-        do k = ks, ke
-          do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
-            do i = mesh%half_ids, mesh%half_ide
-              qmfy%d(i,j,k) = upwind5(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt_pv, q%d(i,j-2:j+3,k)) * mfy%d(i,j,k)
+          do k = ks, ke
+            do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
+              do i = mesh%half_ids, mesh%half_ide
+                qmfy%d(i,j,k) = upwind5(sign(1.0_r8, mfy%d(i,j,k)), upwind_wgt_pv, q%d(i,j-2:j+3,k)) * mfy%d(i,j,k)
+              end do
             end do
           end do
-        end do
+        end if
       end select
     end select
     call fill_halo(qmfx, south_halo=.false., north_halo=.false., east_halo =.false.)
@@ -383,7 +523,7 @@ contains
                mfz  => batch%mfz)   ! in
     select case (batch%loc)
     case ('cell')
-      select case (upwind_order_v)
+      select case (upwind_order)
       case (0)
         do k = mesh%half_kds + 1, mesh%half_kde - 1
           do j = mesh%full_jds, mesh%full_jde
@@ -456,7 +596,7 @@ contains
         end do
       end select
     case ('lev')
-      select case (upwind_order_v)
+      select case (upwind_order)
       case (0)
         do k = mesh%full_kds, mesh%full_kde
           do j = mesh%full_jds, mesh%full_jde

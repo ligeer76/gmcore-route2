@@ -16,6 +16,7 @@ module gomars_v1_mp_mod
   use math_mod
   use formula_mod
   use gomars_v1_const_mod
+  use gomars_v1_namelist_mod
   use gomars_v1_tracers_mod
   use gomars_v1_types_mod
 
@@ -207,6 +208,8 @@ contains
     real(r8) dens(nlev,naer)
     real(r8) rcor(nlev,naer)
 
+    if (.not. use_mp) return
+
     associate (mesh        => state%mesh       , &
                p           => state%p          , & ! in
                p_lev       => state%p_lev      , & ! in
@@ -218,6 +221,7 @@ contains
                q           => state%q          , & ! inout
                rho         => state%rhod       , & ! out
                rho_lev     => state%rhod_lev   , & ! out
+               w_sedim     => state%w_sedim    , & ! out
                deposit     => state%deposit    , & ! out
                qsfc        => state%qsfc       , & ! inout
                qflx_sfc_dn => state%qflx_sfc_dn)   ! inout
@@ -238,6 +242,12 @@ contains
             dens(k,m) = rho_aer(m)
             rcor(k,m) = (mo / no * 0.75_r8 / pi / dens(k,m))**athird * exp(3 * std_aer(m)**2)
             if (mo < 1.0e-20_r8) rcor(k,m) = 1.0e-8_r8
+            if (rcor(k,m) <= 0) then
+              print *, '==> mo  ', mo
+              print *, '==> no  ', no
+              print *, '==> rcor', rcor(k,m)
+              print *, '==> rcor is negative!', mesh%gid(i), k
+            end if
           case (2)
             dens(k,m) = rho_aer(iMa_dst)
             rcor(k,m) = rcor(k,iMa_dst) * exp(-3 * std_aer(m)**2)
@@ -261,15 +271,15 @@ contains
       ! Now compute the microphysical processes.
       ! Always check the order of sedimentation and nucleation condensation.
       ! PBL is called before microphysics, so do sedimentation first.
-      call sedim(dt, t_lev(i,:), rho(i,:), rho_lev(i,:), dz(i,:), dz_lev(i,:), &
-                 kh(i,:), q(i,:,:), rcor(:,:), dens(:,:), deposit(i,:), qflx_sfc_dn(i,:))
+      call sedim(mesh%gid(i), dt, t_lev(i,:), rho(i,:), rho_lev(i,:), dz(i,:), dz_lev(i,:), &
+                 kh(i,:), q(i,:,:), rcor(:,:), dens(:,:), w_sedim(i,:,:), deposit(i,:), qflx_sfc_dn(i,:))
 
       ! Update tracers on the surface.
       qsfc(i,:) = qsfc(i,:) + deposit(i,:)
 
-      if (qsfc(i,iMa_dst) > 1) then
+      if (qsfc(i,iMa_dst) > 1 .or. any(q(i,:,iMa_dst) < 0)) then
         do k = 1, nlev
-          print *, k, rcor(k,iMa_dst), q(i,k,iMa_dst)
+          print *, k, w_sedim(i,k,iMa_dst), state%pt(i,k), state%ri(i,k+1), kh(i,k+1), q(i,k,iMa_dst)
         end do
         print *, mesh%gid(i), qsfc(i,iMa_dst)
         stop 999
@@ -279,7 +289,7 @@ contains
 
   end subroutine gomars_v1_mp_run
 
-  subroutine sedim(dt, t_lev, rho, rho_lev, dz, dz_lev, kh, q, rcor, dens, deposit, qflx_sfc_dn)
+  subroutine sedim(gid, dt, t_lev, rho, rho_lev, dz, dz_lev, kh, q, rcor, dens, w_sedim, deposit, qflx_sfc_dn)
 
     ! Sedimentation is based on the standard Stokes-Cunningham relationships for
     ! particle fall velocity with the slip correction for the thin Martian
@@ -295,6 +305,7 @@ contains
     !
     !   cc = 1.246 + 0.42 * exp(-0.87 / K_n)
 
+    integer , intent(in   ) :: gid
     real(r8), intent(in   ) :: dt
     real(r8), intent(in   ) :: t_lev       (nlev+1)
     real(r8), intent(in   ) :: rho         (nlev)
@@ -305,6 +316,7 @@ contains
     real(r8), intent(inout) :: q           (nlev,ntracers)
     real(r8), intent(inout) :: rcor        (nlev,naer    ) ! Particle radius (m)
     real(r8), intent(inout) :: dens        (nlev,naer    ) ! Particle density (kg m-3)
+    real(r8), intent(inout) :: w_sedim     (nlev,naer    ) ! Sedimentation velocity (m s-1)
     real(r8), intent(inout) :: deposit     (     ntracers)
     real(r8), intent(inout) :: qflx_sfc_dn (     ntracers) ! Tracer mass downward flux at the surface (kg m-2 s-1)
 
@@ -320,8 +332,8 @@ contains
     real(r8) theta
     real(r8) sigma
     real(r8) rap
+    real(r8) tmp1, tmp2
     real(r8) cfl
-    real(r8) exp2t
     real(r8) ft(nlev+1)
     real(r8) fs(nlev+1)
     real(r8) as(nlev)
@@ -329,8 +341,6 @@ contains
     real(r8) cs(nlev)
     real(r8) ds(nlev)
     logical solve_implicit
-
-    real(r8) m1, m2
 
     deposit = 0
     theta = 0
@@ -375,19 +385,23 @@ contains
         else
           rap = min(max(q_old(k-1) / q_old(k), 0.1_r8), 10.0_r8)
         end if
-        if (.not. (rap > 0.9 .and. rap < 1.1 .or. abs(w * dt) > dz(k))) then
+        if (.not. ((rap > 0.9 .and. rap < 1.1) .or. abs(w * dt) > dz(k))) then
           if (w < 0) then
-            w = w * exp(sigma * log((exp(-cfl * log(rap)) - 1) / (cfl * (1 - rap))))
+            tmp1 = dz_lev(k) / log(rap)
+            tmp2 = dz_lev(k) / (w * dt) * (exp(-w * dt / tmp1) - 1) / (1 - rap)
+            w = -exp(log(-w) + abs(sigma) * log(tmp2))
+            ! w = w * exp(abs(sigma) * log((exp(-cfl * log(rap)) - 1) / (cfl * (1 - rap))))
           else
             w = 0
           end if
         end if
+        w_sedim(k-1,m) = w
         ! Calculate fluxes.
         if (kh(k) /= 0) then
           if (theta /= 0) then ! Has turbulent mixing and sedimentation or density gradient.
-            exp2t = exp(2 * theta)
-            ft(k) = (w + kh(k) / dz_lev(k) * lnrho) / (exp2t - 1)
-            fs(k) = ft(k) * exp2t
+            tmp1 = exp(2 * theta)
+            ft(k) = (w + kh(k) / dz_lev(k) * lnrho) / (tmp1 - 1)
+            fs(k) = ft(k) * tmp1
           else ! Only has turbulent mixing and no density gradient.
             ft(k) = kh(k) / dz_lev(k)
             fs(k) = ft(k)

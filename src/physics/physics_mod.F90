@@ -108,12 +108,14 @@ contains
                            blocks(iblk)%mesh%full_dlev(1:nlev  ), &
                            area(:,iblk), ptop=ptop)
       ! For output dimensions
-      mesh(iblk)%cell_start_2d = [dmesh%full_ids ,dmesh%full_jds ]
-      mesh(iblk)%cell_count_2d = [dmesh%full_nlon,dmesh%full_nlat]
-      mesh(iblk)%cell_start_3d = [dmesh%full_ids ,dmesh%full_jds ,dmesh%full_kds ]
-      mesh(iblk)%cell_count_3d = [dmesh%full_nlon,dmesh%full_nlat,dmesh%full_nlev]
-      mesh(iblk)%lev_start = [dmesh%full_ids ,dmesh%full_jds ,dmesh%half_kds ]
-      mesh(iblk)%lev_count = [dmesh%full_nlon,dmesh%full_nlat,dmesh%half_nlev]
+      mesh(iblk)%cell_start_2d     = [dmesh%full_ids ,dmesh%full_jds ]
+      mesh(iblk)%cell_count_2d     = [dmesh%full_nlon,dmesh%full_nlat]
+      mesh(iblk)%cell_start_3d     = [dmesh%full_ids ,dmesh%full_jds ,dmesh%full_kds ]
+      mesh(iblk)%cell_count_3d     = [dmesh%full_nlon,dmesh%full_nlat,dmesh%full_nlev]
+      mesh(iblk)%cell_start_3d_lev = [dmesh%full_ids ,dmesh%full_jds ,dmesh%half_kds ]
+      mesh(iblk)%cell_count_3d_lev = [dmesh%full_nlon,dmesh%full_nlat,dmesh%half_nlev]
+      mesh(iblk)%lev_start         = [dmesh%full_ids ,dmesh%full_jds ,dmesh%half_kds ]
+      mesh(iblk)%lev_count         = [dmesh%full_nlon,dmesh%full_nlat,dmesh%half_nlev]
       end associate
     end do
     deallocate(ncol, gid, lon, lat, area)
@@ -347,11 +349,17 @@ contains
         do j = mesh%full_jds, mesh%full_jde
           do i = mesh%full_ids, mesh%full_ide
             q%d(i,j,k,m) = q%d(i,j,k,m) + dt * dqdt_phys%d(i,j,k,m) / dmg%d(i,j,k)
+#ifdef CHECK_TRACER
             if (q%d(i,j,k,m) < 0) then
-              ! call log_warning('Tracer mixing ratio is negative after physics update at grid (' // &
-              !   to_str(i) // ', ' // to_str(j) // ', ' // to_str(k) // ')!', __FILE__, __LINE__)
-              q%d(i,j,k,m) = 0
+              if (abs(q%d(i,j,k,m)) > 1.0e-16) then
+                call log_error('Mixing ratio of ' // trim(tracer_names(m) // &
+                  ' is negative after physics update at grid (' // &
+                  to_str(i) // ', ' // to_str(j) // ', ' // to_str(k) // ')!', __FILE__, __LINE__)
+              else
+                q%d(i,j,k,m) = 0
+              end if
             end if
+#endif
           end do
         end do
       end do
@@ -540,5 +548,38 @@ contains
     end select
 
   end subroutine physics_output
+
+  subroutine physics_add_restart(tag)
+
+    character(*), intent(in) :: tag
+
+    select case (physics_suite)
+    case ('gomars_v1')
+      call gomars_v1_add_restart(tag)
+    end select
+
+  end subroutine physics_add_restart
+
+  subroutine physics_write_restart(tag)
+
+    character(*), intent(in) :: tag
+
+    select case (physics_suite)
+    case ('gomars_v1')
+      call gomars_v1_write_restart(tag)
+    end select
+
+  end subroutine physics_write_restart
+
+  subroutine physics_read_restart(tag)
+
+    character(*), intent(in) :: tag
+
+    select case (physics_suite)
+    case ('gomars_v1')
+      call gomars_v1_read_restart(tag)
+    end select
+
+  end subroutine physics_read_restart
 
 end module physics_mod

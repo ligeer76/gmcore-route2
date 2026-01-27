@@ -98,7 +98,7 @@ module gomars_v1_types_mod
     logical , allocatable, dimension(:      ) :: npcflag
     ! cpd * rho * ustar * cdh
     real(r8), allocatable, dimension(:      ) :: rhouch
-    ! Squared wind shear (s-1)
+    ! Squared wind shear for relaxing (s-2)
     real(r8), allocatable, dimension(:,:    ) :: shr2
     ! Gradient Richardson number
     real(r8), allocatable, dimension(:,:    ) :: ri
@@ -128,6 +128,8 @@ module gomars_v1_types_mod
     real(r8) :: rsdist
     ! Volume mixing ratio of H2O on full and half levels (1)
     real(r8), allocatable, dimension(    :  ) :: qh2o_rad
+    ! Sedimentation velocity
+    real(r8), allocatable, dimension(:,:,:  ) :: w_sedim
     ! Deposition mass on the surface (kg m-2)
     real(r8), allocatable, dimension(:,    :) :: deposit
     ! Total CO2 mass
@@ -213,6 +215,7 @@ contains
     allocate(this%dstflx_wsl    (mesh%ncol                   )); this%dstflx_wsl    = 0
     allocate(this%dstflx_ddl    (mesh%ncol                   )); this%dstflx_ddl    = 0
     allocate(this%qh2o_rad      (2*mesh%nlev+3               )); this%qh2o_rad      = 0
+    allocate(this%w_sedim       (mesh%ncol,mesh%nlev,naer    )); this%w_sedim       = 0
     allocate(this%deposit       (mesh%ncol,ntracers          )); this%deposit       = 0
 
     call this%physics_state_init(mesh)
@@ -275,6 +278,7 @@ contains
     if (allocated(this%dstflx_wsl   )) deallocate(this%dstflx_wsl   )
     if (allocated(this%dstflx_ddl   )) deallocate(this%dstflx_ddl   )
     if (allocated(this%qh2o_rad     )) deallocate(this%qh2o_rad     )
+    if (allocated(this%w_sedim      )) deallocate(this%w_sedim      )
     if (allocated(this%deposit      )) deallocate(this%deposit      )
 
     call this%physics_state_clear()

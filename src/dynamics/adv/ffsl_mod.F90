@@ -46,19 +46,20 @@ module ffsl_mod
   public swift_prepare
 
   interface
-    subroutine hflx_mass_interface(batch, u, u_frac, v, mx, my, mfx, mfy, dt)
+    subroutine hflx_mass_interface(batch, u, u_frac, v, v_frac, mx, my, mfx, mfy, dt)
       import  adv_batch_type, latlon_field3d_type, r8
       type(adv_batch_type     ), intent(inout) :: batch
       type(latlon_field3d_type), intent(in   ) :: u
       type(latlon_field3d_type), intent(in   ) :: u_frac
       type(latlon_field3d_type), intent(in   ) :: v
+      type(latlon_field3d_type), intent(in   ) :: v_frac
       type(latlon_field3d_type), intent(in   ) :: mx
       type(latlon_field3d_type), intent(in   ) :: my
       type(latlon_field3d_type), intent(inout) :: mfx
       type(latlon_field3d_type), intent(inout) :: mfy
       real(r8), intent(in) :: dt
     end subroutine hflx_mass_interface
-    subroutine hflx_tracer_interface(batch, mx, my, cflx, cfly, mfx, mfx_frac, mfy, qx, qy, qmfx, qmfy, dt)
+    subroutine hflx_tracer_interface(batch, mx, my, cflx, cfly, mfx, mfx_frac, mfy, mfy_frac, qx, qy, qmfx, qmfy, dt)
       import  adv_batch_type, latlon_field3d_type, r8
       type(adv_batch_type     ), intent(inout) :: batch
       type(latlon_field3d_type), intent(in   ) :: mx
@@ -68,6 +69,7 @@ module ffsl_mod
       type(latlon_field3d_type), intent(in   ) :: mfx
       type(latlon_field3d_type), intent(in   ) :: mfx_frac
       type(latlon_field3d_type), intent(in   ) :: mfy
+      type(latlon_field3d_type), intent(in   ) :: mfy_frac
       type(latlon_field3d_type), intent(in   ) :: qx
       type(latlon_field3d_type), intent(in   ) :: qy
       type(latlon_field3d_type), intent(inout) :: qmfx
@@ -135,6 +137,7 @@ contains
                u        => batch%u       , & ! in
                u_frac   => batch%u_frac  , & ! in
                v        => batch%v       , & ! in
+               v_frac   => batch%v_frac  , & ! in
                cflx     => batch%cflx    , & ! inout
                cfly     => batch%cfly    , & ! inout
                divx     => batch%divx    , & ! in
@@ -146,10 +149,11 @@ contains
                mfx0     => batch%qmfx0   , & ! work array
                mfy0     => batch%qmfy0   , & ! work array
                mfx_frac => batch%mfx_frac, & ! out
+               mfy_frac => batch%mfy_frac, & ! out
                dmxdt    => batch%qx      , & ! borrowed array
                dmydt    => batch%qy      )   ! borrowed array
     ! Run inner advective operators.
-    call hflx_mass(batch, u, u_frac, v, m, m, mfx0, mfy0, dt)
+    call hflx_mass(batch, u, u_frac, v, v_frac, m, m, mfx0, mfy0, dt)
     call fill_halo(mfx0, south_halo=.false., north_halo=.false., east_halo =.false., async=.true.)
     call fill_halo(mfy0, west_halo =.false., east_halo =.false., north_halo=.false., async=.true.)
     ! Update cflx and cfly for outer step to use sy and sx as density.
@@ -164,7 +168,7 @@ contains
     call fill_halo(sx, west_halo =.false., east_halo =.false., async=.true.)
     call fill_halo(sy, south_halo=.false., north_halo=.false., async=.true.)
     ! NOTE: Swap sy and sx.
-    call batch%calc_cflxy_tracer(sy, sx, u, v, cflx, cfly, u_frac, dt)
+    call batch%calc_cflxy_tracer(sy, sx, u, v, cflx, cfly, u_frac, v_frac, dt)
     ! Calculate intermediate tracer density due to inner advective operators.
     call divx_operator(mfx0, dmxdt)
     call divy_operator(mfy0, dmydt)
@@ -178,8 +182,8 @@ contains
     end do
     call fill_halo(mx, west_halo =.false., east_halo =.false.)
     call fill_halo(my, south_halo=.false., north_halo=.false.)
-    ! Run outer flux form operators with updated cflx, cfly and u_frac.
-    call hflx_mass(batch, u, u_frac, v, my, mx, mfx, mfy, dt)
+    ! Run outer flux form operators with updated cflx, cfly and u_frac, v_frac.
+    call hflx_mass(batch, u, u_frac, v, v_frac, my, mx, mfx, mfy, dt)
     ! Do SWIFT splitting.
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
@@ -227,6 +231,7 @@ contains
                cfly_mx     => batch%bg%cfly    , & ! borrowed array
                cflz        => batch%cflz       , & ! work array
                mfx_my_frac => batch%bg%mfx_frac, & ! borrowed array
+               mfy_mx_frac => batch%bg%mfy_frac, & ! borrowed array
                mfz_frac    => batch%mfz_frac   , & ! work array
                dmxdt       => batch%qx         , & ! borrowed array
                dmydt       => batch%qy         )   ! borrowed array
@@ -247,7 +252,7 @@ contains
     call fill_halo(my, south_halo=.false., north_halo=.false., async=.true.)
     ! Update cflx, cfly and mfx_frac for tracer advection.
     ! NOTE: Swap mx and my.
-    call batch%calc_cflxy_tracer(my, mx, mfx, mfy, cflx_my, cfly_mx, mfx_my_frac, dt_opt)
+    call batch%calc_cflxy_tracer(my, mx, mfx, mfy, cflx_my, cfly_mx, mfx_my_frac, mfy_mx_frac, dt_opt)
     ! Calculate intermediate mass due to horizontal advection, which is used for horizontal-vertical splitting (see adv_run_tracers).
     do k = ks, ke
       do j = mesh%full_jds, mesh%full_jde
@@ -284,7 +289,9 @@ contains
                v           => batch%v          , & ! in
                mfx         => batch%mfx        , & ! in
                mfx_frac    => batch%mfx_frac   , & ! in
+               mfy_frac    => batch%mfy_frac   , & ! in
                mfx_my_frac => batch%bg%mfx_frac, & ! borrowed array
+               mfy_mx_frac => batch%bg%mfy_frac, & ! borrowed array
                mfy         => batch%mfy        , & ! in
                cflx        => batch%cflx       , & ! in
                cflx_my     => batch%bg%cflx    , & ! borrowed array
@@ -297,7 +304,7 @@ contains
                dqmxdt      => batch%qx         , & ! borrowed array
                dqmydt      => batch%qy         )   ! borrowed array
     ! Run inner advective operators.
-    call hflx_tracer(batch, m, m, cflx, cfly, mfx, mfx_frac, mfy, q, q, qmfx0, qmfy0, dt)
+    call hflx_tracer(batch, m, m, cflx, cfly, mfx, mfx_frac, mfy, mfy_frac, q, q, qmfx0, qmfy0, dt)
     call fill_halo(qmfx0, south_halo=.false., north_halo=.false., east_halo =.false., async=.true.)
     call fill_halo(qmfy0, west_halo =.false., east_halo =.false., north_halo=.false., async=.true.)
     select case (batch%loc)
@@ -320,7 +327,7 @@ contains
     call fill_halo(qx, west_halo =.false., east_halo =.false.)
     call fill_halo(qy, south_halo=.false., north_halo=.false.)
     ! Run outer flux form operators.
-    call hflx_tracer(batch, my, mx, cflx_my, cfly_mx, mfx, mfx_my_frac, mfy, qy, qx, qmfx, qmfy, dt)
+    call hflx_tracer(batch, my, mx, cflx_my, cfly_mx, mfx, mfx_my_frac, mfy, mfy_mx_frac, qy, qx, qmfx, qmfy, dt)
     ! Do SWIFT splitting.
     do k = ks, ke
       do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
@@ -377,12 +384,13 @@ contains
 
   end subroutine ffsl_calc_tracer_vflx
 
-  subroutine hflx_ppm_mass(batch, u, u_frac, v, mx, my, mfx, mfy, dt)
+  subroutine hflx_ppm_mass(batch, u, u_frac, v, v_frac, mx, my, mfx, mfy, dt)
 
     type(adv_batch_type     ), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: u
     type(latlon_field3d_type), intent(in   ) :: u_frac
     type(latlon_field3d_type), intent(in   ) :: v
+    type(latlon_field3d_type), intent(in   ) :: v_frac
     type(latlon_field3d_type), intent(in   ) :: mx
     type(latlon_field3d_type), intent(in   ) :: my
     type(latlon_field3d_type), intent(inout) :: mfx
@@ -421,16 +429,18 @@ contains
         ! Along y-axis
         do j = mesh%half_jds, mesh%half_jde
           do i = mesh%full_ids, mesh%full_ide
+            ci = int(cfly%d(i,j,k))
+            cf = cfly%d(i,j,k) - ci
             if (abs(cfly%d(i,j,k)) < 1.0e-16_r8) then
               mfy%d(i,j,k) = 0
             else if (cfly%d(i,j,k) > 0) then
-              ju = j
-              mr = ppm3(cfly%d(i,j,k), my%d(i,ju-2,k), my%d(i,ju-1,k), my%d(i,ju,k), my%d(i,ju+1,k), my%d(i,ju+2,k))
-              mfy%d(i,j,k) = v%d(i,j,k) * mr
+              ju = j - ci
+              mr = ppm3(cf, my%d(i,ju-2,k), my%d(i,ju-1,k), my%d(i,ju,k), my%d(i,ju+1,k), my%d(i,ju+2,k))
+              mfy%d(i,j,k) = v_frac%d(i,j,k) * mr + sum(my%d(i,ju+1:j,k)) * mesh%de_lat(j) / dt
             else if (cfly%d(i,j,k) < 0) then
-              ju = j + 1
-              mr = ppm3(cfly%d(i,j,k), my%d(i,ju-2,k), my%d(i,ju-1,k), my%d(i,ju,k), my%d(i,ju+1,k), my%d(i,ju+2,k))
-              mfy%d(i,j,k) = v%d(i,j,k) * mr
+              ju = j - ci + 1
+              mr = ppm3(cf, my%d(i,ju-2,k), my%d(i,ju-1,k), my%d(i,ju,k), my%d(i,ju+1,k), my%d(i,ju+2,k))
+              mfy%d(i,j,k) = v_frac%d(i,j,k) * mr - sum(my%d(i,j+1:ju-1,k)) * mesh%de_lat(j) / dt
             end if
           end do
         end do
@@ -441,7 +451,7 @@ contains
 
   end subroutine hflx_ppm_mass
 
-  subroutine hflx_ppm_tracer(batch, mx, my, cflx, cfly, mfx, mfx_frac, mfy, qx, qy, qmfx, qmfy, dt)
+  subroutine hflx_ppm_tracer(batch, mx, my, cflx, cfly, mfx, mfx_frac, mfy, mfy_frac, qx, qy, qmfx, qmfy, dt)
 
     type(adv_batch_type     ), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: mx
@@ -451,6 +461,7 @@ contains
     type(latlon_field3d_type), intent(in   ) :: mfx
     type(latlon_field3d_type), intent(in   ) :: mfx_frac
     type(latlon_field3d_type), intent(in   ) :: mfy
+    type(latlon_field3d_type), intent(in   ) :: mfy_frac
     type(latlon_field3d_type), intent(in   ) :: qx
     type(latlon_field3d_type), intent(in   ) :: qy
     type(latlon_field3d_type), intent(inout) :: qmfx
@@ -497,26 +508,28 @@ contains
         ! Along y-axis
         do j = mesh%half_jds, mesh%half_jde
           do i = mesh%full_ids, mesh%full_ide
+            ci = int(cfly%d(i,j,k))
+            cf = cfly%d(i,j,k) - ci
             if (abs(cfly%d(i,j,k)) < 1.0e-16_r8) then
               qmfy%d(i,j,k) = 0
             else if (cfly%d(i,j,k) > 0) then
-              ju = j
+              ju = j - ci
 #ifdef CHECK_PARALLEL
               if (ju - 2 < qy%mesh%full_jms .or. ju + 2 > qy%mesh%full_jme) then
                 call log_error('Upstream point exceeds the bounds!', __FILE__, __LINE__)
               end if
 #endif
-              qr = ppm3(cfly%d(i,j,k), qy%d(i,ju-2,k), qy%d(i,ju-1,k), qy%d(i,ju,k), qy%d(i,ju+1,k), qy%d(i,ju+2,k))
-              qmfy%d(i,j,k) = mfy%d(i,j,k) * qr
+              qr = ppm3(cf, qy%d(i,ju-2,k), qy%d(i,ju-1,k), qy%d(i,ju,k), qy%d(i,ju+1,k), qy%d(i,ju+2,k))
+              qmfy%d(i,j,k) = mfy_frac%d(i,j,k) * qr + sum(my%d(i,ju+1:j,k) * qy%d(i,ju+1:j,k)) * mesh%de_lat(j) / dt
             else if (cfly%d(i,j,k) < 0) then
-              ju = j + 1
+              ju = j - ci + 1
 #ifdef CHECK_PARALLEL
               if (ju - 2 < qy%mesh%full_jms .or. ju + 2 > qy%mesh%full_jme) then
                 call log_error('Upstream point exceeds the bounds!', __FILE__, __LINE__)
               end if
 #endif
-              qr = ppm3(cfly%d(i,j,k), qy%d(i,ju-2,k), qy%d(i,ju-1,k), qy%d(i,ju,k), qy%d(i,ju+1,k), qy%d(i,ju+2,k))
-              qmfy%d(i,j,k) = mfy%d(i,j,k) * qr
+              qr = ppm3(cf, qy%d(i,ju-2,k), qy%d(i,ju-1,k), qy%d(i,ju,k), qy%d(i,ju+1,k), qy%d(i,ju+2,k))
+              qmfy%d(i,j,k) = mfy_frac%d(i,j,k) * qr - sum(my%d(i,j+1:ju-1,k) * qy%d(i,j+1:ju-1,k)) * mesh%de_lat(j) / dt
             end if
           end do
         end do

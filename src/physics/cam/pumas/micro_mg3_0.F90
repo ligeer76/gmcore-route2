@@ -3811,6 +3811,7 @@ pure subroutine micro_mg_get_cols(ncol, nlev, top_lev, mgncol, mgcols, &
 
   ! Scan for true values to get a usable list of indices.
 
+  ltrue = .true.
   mgncol = count(ltrue)
   allocate(mgcols(mgncol))
   i = 0

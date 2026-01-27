@@ -116,9 +116,9 @@ contains
     end if
 
     if (proc%is_root()) then
+      print *, ''
       select case (planet)
       case ('mars')
-        print *, ''
         print *, '  ██████            ███      ███                            '
         print *, ' ██    ██           ████    ████                            '
         print *, '██         ███████  ██ ██  ██ ██  ██████   ██ ████  ███████ '
@@ -136,6 +136,7 @@ contains
         print *, ' ██   ███ ██        ██  ██    ██  ██    ██  ██     ██  ██        '
         print *, '  █████   ██        ██   ██████    ██████   ██      ██ ██████████'
       end select
+      print *, ''
     end if
 
   end subroutine gmcore_init_stage0
@@ -490,7 +491,6 @@ contains
       blocks(iblk)%dstate(itime)%te_pe = te_pe
     end do
 
-    if (planet == 'mars') call log_add_diag('ls', curr_time%solar_longitude()*deg)
                           call log_add_diag('tm' , tm )
     if (idx_qv > 0      ) call log_add_diag('tqv', tqv)
     if (baroclinic      ) call log_add_diag('tpt', tpt)

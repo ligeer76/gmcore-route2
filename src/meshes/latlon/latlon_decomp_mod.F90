@@ -52,7 +52,7 @@ contains
 
     if (nproc_x(1) * nproc_y(1) /= proc%np_model) then
       ! User does not set process dimensions in the namelist, so we set them here.
-      nproc_y(1) = min(proc%np_model, nlat / 3)
+      nproc_y(1) = min(proc%np_model, nlat / lat_hw)
       if (mod(proc%np_model, nproc_y(1)) /= 0) then
         if (mod(proc%np_model, 2) == 0) then
           nproc_x(1) = 2

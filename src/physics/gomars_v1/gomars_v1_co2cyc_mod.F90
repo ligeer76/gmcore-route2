@@ -126,7 +126,7 @@ contains
               qflx_sfc_dn(i,iMa_cld) = qflx_sfc_dn(i,iMa_cld) + scaveff * q(i,k,iMa_cld) * dp(i,k) / g / dt
             else
               ! If condensation occurs in a restricted portion, put aerosols in the highest layer unaffected by CO2 condensation.
-              do m = 1, ntracers
+              do m = 1, naer
                 q(i,k_scavdn+1,m) = q(i,k_scavdn+1,m) + scaveff * q(i,k,m) * dp(i,k) / dp(i,k_scavdn+1)
               end do
             end if
