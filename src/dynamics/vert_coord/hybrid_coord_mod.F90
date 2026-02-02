@@ -102,6 +102,8 @@ contains
         call hybrid_coord_modon_l5(p0, ptop, hyai, hybi)
       case ('waccm_l70')
         call hybrid_coord_waccm_l70(p0, ptop, hyai, hybi)
+      case ('nasa56')
+        call mars_vert_coord_nasa56(p0, ptop, hyai, hybi)
       case ('emars28')
         call mars_vert_coord_emars28(p0, ptop, hyai, hybi)
       case ('dcmip12')
