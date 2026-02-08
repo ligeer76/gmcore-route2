@@ -87,6 +87,13 @@ module adv_batch_mod
     type(latlon_field3d_type) cfly
     type(latlon_field3d_type) cflz
     ! FFSL variables
+    type(latlon_field3d_type) mx
+    type(latlon_field3d_type) my
+    type(latlon_field3d_type) cflx_my
+    type(latlon_field3d_type) cfly_mx
+    type(latlon_field3d_type) mfx_my_frac
+    type(latlon_field3d_type) mfy_mx_frac
+    type(latlon_field3d_type) mxy
     type(latlon_field3d_type) divx
     type(latlon_field3d_type) divy
     type(latlon_field3d_type) qmfx0 ! Inner tracer mass flux in x direction
@@ -393,6 +400,78 @@ contains
     end if
     select case (this%scheme_h)
     case ('ffsl')
+    if (this%passive) then
+      call append_field(this%fields                                          , &
+        name            =trim(this%name) // '_mx'                            , &
+        long_name       ='Mass after advection in x direction'               , &
+        units           ='Pa'                                                , &
+        loc             =loc0                                                , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%mx                                             )
+      call append_field(this%fields                                          , &
+        name            =trim(this%name) // '_my'                            , &
+        long_name       ='Mass after advection in y direction'               , &
+        units           ='Pa'                                                , &
+        loc             =loc0                                                , &
+        mesh            =filter_mesh                                         , &
+        halo            =filter_halo                                         , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%my                                             )
+      call append_field(this%fields                                          , &
+        name            =trim(this%name) // '_mxy'                           , &
+        long_name       ='Mass after advection in horizontal direction'      , &
+        units           ='Pa'                                                , &
+        loc             =loc0                                                , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%mxy                                            )
+      call append_field(this%fields                                          , &
+        name            =trim(this%name) // '_cflx_my'                       , &
+        long_name       ='CFL number in x direction'                         , &
+        units           =''                                                  , &
+        loc             =locx                                                , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%cflx_my                                        )
+      call append_field(this%fields                                          , &
+        name            =trim(this%name) // '_cfly_mx'                       , &
+        long_name       ='CFL number in y direction'                         , &
+        units           =''                                                  , &
+        loc             =locy                                                , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%cfly_mx                                        )
+      call append_field(this%fields                                          , &
+        name            =trim(this%name) // '_mfx_my_frac'                   , &
+        long_name       ='Mass flux in x direction'                          , &
+        units           ='Pa m s-1'                                          , &
+        loc             =locx                                                , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%mfx_my_frac                                    )
+      call append_field(this%fields                                          , &
+        name            =trim(this%name) // '_mfy_mx_frac'                   , &
+        long_name       ='Mass flux in y direction'                          , &
+        units           ='Pa m s-1'                                          , &
+        loc             =locy                                                , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%mfy_mx_frac                                    )
+    end if
       call append_field(this%fields                                          , &
         name            =trim(this%name) // '_divx'                          , &
         long_name       ='Mass flux divergence in x direction'               , &
@@ -431,8 +510,6 @@ contains
         halo            =halo                                                , &
         restart         =.false.                                             , &
         field           =this%qmfy0                                          )
-    end select
-    if (.not. this%passive .or. this%scheme_h == 'ffsl') then
       call append_field(this%fields                                          , &
         name            =trim(this%name) // '_qx'                            , &
         long_name       ='Tracer dry mixing ratio after advection in x direction', &
@@ -452,7 +529,7 @@ contains
         halo            =filter_halo                                         , &
         restart         =.false.                                             , &
         field           =this%qy                                             )
-    end if
+    end select
 
     if (present(idx)) then
       this%ntracers = size(idx)

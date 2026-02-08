@@ -221,18 +221,18 @@ contains
 
     associate (mesh        => batch%mesh       , &
                m           => batch%m          , & ! in
-               mx          => batch%bg%qx      , & ! borrowed array
-               my          => batch%bg%qy      , & ! borrowed array
-               mxy         => batch%bg%m       , & ! borrowed array
+               mx          => batch%mx         , & ! out
+               my          => batch%my         , & ! out
+               mxy         => batch%mxy        , & ! out
                mfx         => batch%mfx        , & ! in
                mfy         => batch%mfy        , & ! in
                mfz         => batch%mfz        , & ! in
-               cflx_my     => batch%bg%cflx    , & ! borrowed array
-               cfly_mx     => batch%bg%cfly    , & ! borrowed array
-               cflz        => batch%cflz       , & ! work array
-               mfx_my_frac => batch%bg%mfx_frac, & ! borrowed array
-               mfy_mx_frac => batch%bg%mfy_frac, & ! borrowed array
-               mfz_frac    => batch%mfz_frac   , & ! work array
+               cflx_my     => batch%cflx_my    , & ! out
+               cfly_mx     => batch%cfly_mx    , & ! out
+               cflz        => batch%cflz       , & ! out
+               mfx_my_frac => batch%mfx_my_frac, & ! out
+               mfy_mx_frac => batch%mfy_mx_frac, & ! out
+               mfz_frac    => batch%mfz_frac   , & ! out
                dmxdt       => batch%qx         , & ! borrowed array
                dmydt       => batch%qy         )   ! borrowed array
     ks = merge(mesh%full_kds, mesh%half_kds, batch%loc(1:3) /= 'lev')
@@ -283,20 +283,20 @@ contains
 
     associate (mesh        => q%mesh           , &
                m           => batch%m          , & ! in
-               mx          => batch%bg%qx      , & ! borrowed array
-               my          => batch%bg%qy      , & ! borrowed array
+               mx          => batch%mx         , & ! borrowed array
+               my          => batch%my         , & ! borrowed array
                u           => batch%u          , & ! in
                v           => batch%v          , & ! in
                mfx         => batch%mfx        , & ! in
                mfx_frac    => batch%mfx_frac   , & ! in
                mfy_frac    => batch%mfy_frac   , & ! in
-               mfx_my_frac => batch%bg%mfx_frac, & ! borrowed array
-               mfy_mx_frac => batch%bg%mfy_frac, & ! borrowed array
+               mfx_my_frac => batch%mfx_my_frac, & ! borrowed array
+               mfy_mx_frac => batch%mfy_mx_frac, & ! borrowed array
                mfy         => batch%mfy        , & ! in
                cflx        => batch%cflx       , & ! in
-               cflx_my     => batch%bg%cflx    , & ! borrowed array
+               cflx_my     => batch%cflx_my    , & ! borrowed array
                cfly        => batch%cfly       , & ! in
-               cfly_mx     => batch%bg%cfly    , & ! borrowed array
+               cfly_mx     => batch%cfly_mx    , & ! borrowed array
                qx          => batch%qx         , & ! work array
                qy          => batch%qy         , & ! work array
                qmfx0       => batch%qmfx0      , & ! work array

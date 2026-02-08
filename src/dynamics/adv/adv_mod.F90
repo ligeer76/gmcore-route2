@@ -310,7 +310,7 @@ contains
             associate (m_old => batch%m   , & ! in
                        q_old => q_new     , & ! borrowed array
                        dqdt  => batch%qx  , & ! borrowed array
-                       mxy   => batch%bg%m, & ! work array
+                       mxy   => batch%mxy , & ! work array
                        qxy   => q_new     , & ! work array
                        qmfx  => batch%qmfx, & ! work array
                        qmfy  => batch%qmfy, & ! work array
