@@ -373,7 +373,7 @@ contains
 
     call perf_start('ffsl_calc_tracer_vflx')
 
-    associate (m        => batch%bg%m    , & ! in
+    associate (m        => batch%mxy     , & ! in
                cflz     => batch%cflz    , & ! in
                mfz      => batch%mfz     , & ! in
                mfz_frac => batch%mfz_frac)   ! in
