@@ -1612,6 +1612,7 @@ contains
         output          ='h1'                                                , &
         restart         =.true.                                              , &
         field           =this%dqdt_phys                                      )
+      if (allocated(this%updated_q)) deallocate(this%updated_q)
       allocate(this%updated_q(ntracers))
     end if
 

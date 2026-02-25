@@ -42,6 +42,9 @@ module physics_mod
   public physics_final
   public physics_add_output
   public physics_output
+  public physics_add_restart
+  public physics_write_restart
+  public physics_read_restart
 
   type(physics_mesh_type), allocatable :: mesh(:)
 
@@ -84,13 +87,13 @@ contains
     allocate(area(maxval(ncol),nblk))
     do iblk = 1, nblk
       ! This is specific to lat-lon mesh. Maybe it should be put into mesh type.
-      associate (mesh => blocks(iblk)%mesh)
+      associate (dmesh => blocks(iblk)%mesh)
       icol = 1
-      do j = mesh%full_jds, mesh%full_jde
-        do i = mesh%full_ids, mesh%full_ide
-          lon (icol,iblk) = mesh%full_lon      (i)
-          lat (icol,iblk) = mesh%full_lat      (j)
-          area(icol,iblk) = mesh%area_cell     (j)
+      do j = dmesh%full_jds, dmesh%full_jde
+        do i = dmesh%full_ids, dmesh%full_ide
+          lon (icol,iblk) = dmesh%full_lon      (i)
+          lat (icol,iblk) = dmesh%full_lat      (j)
+          area(icol,iblk) = dmesh%area_cell     (j)
           gid (icol,iblk) = (j - 1) * global_mesh%full_nlon + i
           icol = icol + 1
         end do
@@ -103,9 +106,9 @@ contains
     do iblk = 1, nblk
       associate (dmesh => blocks(iblk)%mesh)
       call mesh(iblk)%init(ncol(iblk), nlev, gid(:,iblk), lon(:,iblk), lat(:,iblk), &
-                           blocks(iblk)%mesh%full_lev (1:nlev  ), &
-                           blocks(iblk)%mesh%half_lev (1:nlev+1), &
-                           blocks(iblk)%mesh%full_dlev(1:nlev  ), &
+                           dmesh%full_lev (1:nlev  ), &
+                           dmesh%half_lev (1:nlev+1), &
+                           dmesh%full_dlev(1:nlev  ), &
                            area(:,iblk), ptop=ptop)
       ! For output dimensions
       mesh(iblk)%cell_start_2d     = [dmesh%full_ids ,dmesh%full_jds ]
@@ -560,24 +563,26 @@ contains
 
   end subroutine physics_add_restart
 
-  subroutine physics_write_restart(tag)
+  subroutine physics_write_restart(tag, iblk)
 
     character(*), intent(in) :: tag
+    integer, intent(in) :: iblk
 
     select case (physics_suite)
     case ('gomars_v1')
-      call gomars_v1_write_restart(tag)
+      call gomars_v1_write_restart(tag, iblk)
     end select
 
   end subroutine physics_write_restart
 
-  subroutine physics_read_restart(tag)
+  subroutine physics_read_restart(tag, iblk)
 
     character(*), intent(in) :: tag
+    integer, intent(in) :: iblk
 
     select case (physics_suite)
     case ('gomars_v1')
-      call gomars_v1_read_restart(tag)
+      call gomars_v1_read_restart(tag, iblk)
     end select
 
   end subroutine physics_read_restart

@@ -39,18 +39,6 @@ module gomars_v1_types_mod
     ! Tracer mass on the surface (kg m-2)
     real(r8), allocatable, dimension(:,    :) :: qsfc
     !
-    real(r8), allocatable, dimension(  :    ) :: fluxupv
-    !
-    real(r8), allocatable, dimension(  :    ) :: fluxdnv
-    !
-    real(r8), allocatable, dimension(  :    ) :: fmnetv
-    !
-    real(r8), allocatable, dimension(  :    ) :: fluxupi
-    !
-    real(r8), allocatable, dimension(  :    ) :: fluxdni
-    !
-    real(r8), allocatable, dimension(  :    ) :: fmneti
-    !
     real(r8), allocatable, dimension(:      ) :: fuptopv
     !
     real(r8), allocatable, dimension(:      ) :: fdntopv
@@ -126,8 +114,6 @@ module gomars_v1_types_mod
     real(r8), allocatable, dimension(:      ) :: dstflx_ddl
     ! Square of Mars distance from sun
     real(r8) :: rsdist
-    ! Volume mixing ratio of H2O on full and half levels (1)
-    real(r8), allocatable, dimension(    :  ) :: qh2o_rad
     ! Sedimentation velocity
     real(r8), allocatable, dimension(:,:,:  ) :: w_sedim
     ! Deposition mass on the surface (kg m-2)
@@ -170,12 +156,6 @@ contains
     allocate(this%co2ice_sfc    (mesh%ncol                   )); this%co2ice_sfc    = 0
     allocate(this%latheat       (mesh%ncol                   )); this%latheat       = 0
     allocate(this%qsfc          (mesh%ncol,ntracers          )); this%qsfc          = 0
-    allocate(this%fluxupv       (nlayrad                     )); this%fluxupv       = 0
-    allocate(this%fluxdnv       (nlayrad                     )); this%fluxdnv       = 0
-    allocate(this%fmnetv        (nlayrad                     )); this%fmnetv        = 0
-    allocate(this%fluxupi       (nlayrad                     )); this%fluxupi       = 0
-    allocate(this%fluxdni       (nlayrad                     )); this%fluxdni       = 0
-    allocate(this%fmneti        (nlayrad                     )); this%fmneti        = 0
     allocate(this%fuptopv       (mesh%ncol                   )); this%fuptopv       = 0
     allocate(this%fdntopv       (mesh%ncol                   )); this%fdntopv       = 0
     allocate(this%fupsfcv       (mesh%ncol                   )); this%fupsfcv       = 0
@@ -214,7 +194,6 @@ contains
     allocate(this%h2oice_sfc    (mesh%ncol                   )); this%h2oice_sfc    = 0
     allocate(this%dstflx_wsl    (mesh%ncol                   )); this%dstflx_wsl    = 0
     allocate(this%dstflx_ddl    (mesh%ncol                   )); this%dstflx_ddl    = 0
-    allocate(this%qh2o_rad      (2*mesh%nlev+3               )); this%qh2o_rad      = 0
     allocate(this%w_sedim       (mesh%ncol,mesh%nlev,naer    )); this%w_sedim       = 0
     allocate(this%deposit       (mesh%ncol,ntracers          )); this%deposit       = 0
 
@@ -233,12 +212,6 @@ contains
     if (allocated(this%co2ice_sfc   )) deallocate(this%co2ice_sfc   )
     if (allocated(this%latheat      )) deallocate(this%latheat      )
     if (allocated(this%qsfc         )) deallocate(this%qsfc         )
-    if (allocated(this%fluxupv      )) deallocate(this%fluxupv      )
-    if (allocated(this%fluxdnv      )) deallocate(this%fluxdnv      )
-    if (allocated(this%fmnetv       )) deallocate(this%fmnetv       )
-    if (allocated(this%fluxupi      )) deallocate(this%fluxupi      )
-    if (allocated(this%fluxdni      )) deallocate(this%fluxdni      )
-    if (allocated(this%fmneti       )) deallocate(this%fmneti       )
     if (allocated(this%fuptopv      )) deallocate(this%fuptopv      )
     if (allocated(this%fdntopv      )) deallocate(this%fdntopv      )
     if (allocated(this%fupsfcv      )) deallocate(this%fupsfcv      )
@@ -277,7 +250,6 @@ contains
     if (allocated(this%h2oice_sfc   )) deallocate(this%h2oice_sfc   )
     if (allocated(this%dstflx_wsl   )) deallocate(this%dstflx_wsl   )
     if (allocated(this%dstflx_ddl   )) deallocate(this%dstflx_ddl   )
-    if (allocated(this%qh2o_rad     )) deallocate(this%qh2o_rad     )
     if (allocated(this%w_sedim      )) deallocate(this%w_sedim      )
     if (allocated(this%deposit      )) deallocate(this%deposit      )
 

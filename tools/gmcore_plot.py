@@ -25,7 +25,14 @@ rv = 461.5 * units.J / units.kg / units.K
 cp = 1004.5 * units.J / units.kg / units.K
 
 def addfile(path, **kwargs):
-	return xr.open_dataset(path, **kwargs)
+	try:
+		f = xr.open_dataset(path, **kwargs)
+	except Exception as e:
+		if 'unable to decode time unit' in str(e):
+			f = addfile(path, decode_times=False, **kwargs)
+		else:
+			raise
+	return f
 
 def parse_datetime(x):
 	res = datetime.fromtimestamp(x.values.tolist() / 1e9, timezone.utc)

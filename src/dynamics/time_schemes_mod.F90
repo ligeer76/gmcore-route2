@@ -216,6 +216,7 @@ contains
           end do
         end do
         call fill_halo(new_dstate%pt, async=.true.)
+        call calc_t(block, new_dstate)
       end if
     else
       if (dtend%update_gz) then

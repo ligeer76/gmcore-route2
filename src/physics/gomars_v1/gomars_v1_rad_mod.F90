@@ -700,8 +700,8 @@ contains
 
     integer k, l, is, ib
     real(r8) dev2, cst
-    real(r8) Mo, No, Rs, Ao
-    real(r8) surf(nbin_rt)
+    real(r8) Mo, No, Rs, Ao, Re
+    real(r8) wgt(nbin_rt)
 
     ! Set default values.
     do l = 1, 2 * nlev + 4
@@ -723,7 +723,7 @@ contains
       end do
     end do
 
-    dev2 = 1.0_r8 / (sqrt2 * dev_dst)
+    dev2 = sqrt2 * dev_dst
     cst = 0.75_r8 / (pi * rho_dst)
 
     taudst = 0
@@ -736,10 +736,10 @@ contains
         Rs = (Mo / No * cst)**athird * exp(-0.5_r8 * dev_dst**2)
         ! Calculate the total cross sectional area (Ao) of water ice particles.
         Ao = No * pi * Rs**2
-        ! Define the cross-section weighted distribution, i.e. surface/size bin. Change Rs to Reff.
-        Rs = 1.0_r8 / min(max(Rs * exp(1.5_r8 * dev_dst**2), 1.0e-7_r8), 50.0e-6_r8)
+        ! Define the cross-section weighted distribution, i.e. surface/size bin. Change Rs to Re.
+        Re = min(max(Rs * exp(1.5_r8 * dev_dst**2), 1.0e-7_r8), 50.0e-6_r8)
         do ib = 1, nbin_rt
-          surf(ib) = 0.5_r8 * (erf(log(radb_rt(ib+1) * Rs) * dev2) - erf(log(radb_rt(ib) * Rs) * dev2))
+          wgt(ib) = 0.5_r8 * (erf(log(radb_rt(ib+1) / Re) / dev2) - erf(log(radb_rt(ib) / Re) / dev2))
         end do
         ! Calculate the averaged values of the optical properties for the whole distribution.
         do l = 2 * k + 2, 2 * k + 3
@@ -747,9 +747,9 @@ contains
             qxv(l,is) = 0
             qsv(l,is) = 0
             do ib = 1, nbin_rt
-              qxv(l,is) = qxv(l,is) + qextv_dst (ib,is) * surf(ib)
-              qsv(l,is) = qsv(l,is) + qscatv_dst(ib,is) * surf(ib)
-              gv (l,is) = gv (l,is) + gv_dst    (ib,is) * surf(ib)
+              qxv(l,is) = qxv(l,is) + qextv_dst (ib,is) * wgt(ib)
+              qsv(l,is) = qsv(l,is) + qscatv_dst(ib,is) * wgt(ib)
+              gv (l,is) = gv (l,is) + gv_dst    (ib,is) * wgt(ib)
             end do
             qsv(l,is) = min(qsv(l,is), 0.99999_r8 * qxv(l,is))
           end do
@@ -757,9 +757,9 @@ contains
             qxi(l,is) = 0
             qsi(l,is) = 0
             do ib = 1, nbin_rt
-              qxi(l,is) = qxi(l,is) + qexti_dst (ib,is) * surf(ib)
-              qsi(l,is) = qsi(l,is) + qscati_dst(ib,is) * surf(ib)
-              gi (l,is) = gi (l,is) + gi_dst    (ib,is) * surf(ib)
+              qxi(l,is) = qxi(l,is) + qexti_dst (ib,is) * wgt(ib)
+              qsi(l,is) = qsi(l,is) + qscati_dst(ib,is) * wgt(ib)
+              gi (l,is) = gi (l,is) + gi_dst    (ib,is) * wgt(ib)
             end do
             qsi(l,is) = min(qsi(l,is), 0.99999_r8 * qxi(l,is))
           end do
@@ -792,8 +792,8 @@ contains
     integer irap
     real(r8) dev2, cst
     real(r8) mantletocore
-    real(r8) Mo, No, Rs, Ao
-    real(r8) surf(nbin_rt)
+    real(r8) Mo, No, Rs, Ao, Re
+    real(r8) wgt(nbin_rt)
 
     n = 2 * nlev + 3
 
@@ -818,7 +818,7 @@ contains
       end do
     end do
 
-    dev2 = 1.0_r8 / (sqrt2 * dev_ice)
+    dev2 = sqrt2 * dev_ice
 
     taucld = 0
 
@@ -849,10 +849,9 @@ contains
         ! Calculate the total cross sectional area (Ao) of water ice particles.
         Ao = No * pi * Rs**2
         ! Define the cross-section weighted distribution, i.e. surface/size bin. Change Rs to Reff.
-        Rs = Rs * exp(1.5_r8 * dev_ice**2)
-        Rs = 1.0_r8 / min(max(Rs, 1.0e-7_r8), 100.0e-6_r8)
+        Re = min(max(Rs * exp(1.5_r8 * dev_ice**2), 1.0e-7_r8), 100.0e-6_r8)
         do ib = 1, nbin_rt
-          surf(ib) = 0.5_r8 * (erf(log(radb_rt(ib+1) * Rs) * dev2) - erf(log(radb_rt(ib) * Rs) * dev2))
+          wgt(ib) = 0.5_r8 * (erf(log(radb_rt(ib+1) / Rs) / dev2) - erf(log(radb_rt(ib) / Rs) / dev2))
         end do
         ! Calculate the averaged values of the optical properties for the whole distribution.
         do l = 2 * k + 2, 2 * k + 3
@@ -860,9 +859,9 @@ contains
             qxv(l,is) = 0
             qsv(l,is) = 0
             do ib = 1, nbin_rt
-              qxv(l,is) = qxv(l,is) + surf(ib) * qextv_cld (irap,ib,is)
-              qsv(l,is) = qsv(l,is) + surf(ib) * qscatv_cld(irap,ib,is)
-              gv (l,is) = gv (l,is) + surf(ib) * gv_cld    (irap,ib,is)
+              qxv(l,is) = qxv(l,is) + wgt(ib) * qextv_cld (irap,ib,is)
+              qsv(l,is) = qsv(l,is) + wgt(ib) * qscatv_cld(irap,ib,is)
+              gv (l,is) = gv (l,is) + wgt(ib) * gv_cld    (irap,ib,is)
             end do
             qsv(l,is) = min(qsv(l,is), 0.99999_r8 * qxv(l,is))
           end do
@@ -870,9 +869,9 @@ contains
             qxi(l,is) = 0
             qsi(l,is) = 0
             do ib = 1, nbin_rt
-              qxi(l,is) = qxi(l,is) + surf(ib) * qexti_cld (irap,ib,is)
-              qsi(l,is) = qsi(l,is) + surf(ib) * qscati_cld(irap,ib,is)
-              gi (l,is) = gi (l,is) + surf(ib) * gi_cld    (irap,ib,is)
+              qxi(l,is) = qxi(l,is) + wgt(ib) * qexti_cld (irap,ib,is)
+              qsi(l,is) = qsi(l,is) + wgt(ib) * qscati_cld(irap,ib,is)
+              gi (l,is) = gi (l,is) + wgt(ib) * gi_cld    (irap,ib,is)
             end do
             qsi(l,is) = min(qsi(l,is), 0.99999_r8 * qxi(l,is))
           end do

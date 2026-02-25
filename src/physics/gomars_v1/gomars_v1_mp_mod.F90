@@ -228,6 +228,7 @@ contains
     do i = 1, mesh%ncol
       ! Update air density since temperature may be changed.
       do k = 1, mesh%nlev
+        ! FIXME: Try dp / dz / g?
         rho    (i,k) = dry_air_density(t    (i,k), p    (i,k))
         rho_lev(i,k) = dry_air_density(t_lev(i,k), p_lev(i,k))
       end do
@@ -277,7 +278,7 @@ contains
       ! Update tracers on the surface.
       qsfc(i,:) = qsfc(i,:) + deposit(i,:)
 
-      if (qsfc(i,iMa_dst) > 1 .or. any(q(i,:,iMa_dst) < 0)) then
+      if (any(q(i,:,iMa_dst) < 0)) then
         do k = 1, nlev
           print *, k, w_sedim(i,k,iMa_dst), state%pt(i,k), state%ri(i,k+1), kh(i,k+1), q(i,k,iMa_dst)
         end do

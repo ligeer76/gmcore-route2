@@ -49,8 +49,10 @@ module history_mod
   character(8), parameter :: lev_lon_dims_3d(4) = ['ilon', 'lat ', 'ilev', 'time']
   character(8), parameter :: lev_lat_dims_3d(4) = ['lon ', 'ilat', 'ilev', 'time']
 
-  integer :: time_step_h0 = 0
-  integer :: time_step_h2 = 0
+  integer :: time_step_h0 = 1
+  integer :: time_step_h2 = 1
+  real(r8) :: time_in_seconds_h0 = 0
+  real(r8) :: time_in_seconds_h2 = 0
 
 contains
 
@@ -117,9 +119,10 @@ contains
               if (abs(time_values(time_step_h0) - restart_time) < 1.0e-6) exit
             end do
             if (time_step_h0 == ntime + 1) then
-              if (proc%is_root()) call log_error('Restart time step not found in h0 file!', __FILE__, __LINE__)
+              if (proc%is_root()) call log_warning('Restart time step not found in h0 file!', __FILE__, __LINE__)
+              time_step_h0 = 1
             end if
-            time_step_h0 = time_step_h0 - 1
+            time_in_seconds_h0 = time_step_h0 * seconds
             call fiona_end_input('h0')
             deallocate(time_values)
           end if
@@ -134,9 +137,10 @@ contains
               if (abs(time_values(time_step_h2) - restart_time) < 1.0e-6) exit
             end do
             if (time_step_h2 == ntime + 1) then
-              if (proc%is_root()) call log_error('Restart time step not found in h2 file!', __FILE__, __LINE__)
+              if (proc%is_root()) call log_warning('Restart time step not found in h2 file!', __FILE__, __LINE__)
+              time_step_h2 = 1
             end if
-            time_step_h2 = time_step_h2 - 1
+            time_in_seconds_h2 = time_step_h2 * seconds
             call fiona_end_input('h2')
             deallocate(time_values)
           end if
@@ -196,7 +200,8 @@ contains
     integer i
 
     call fiona_create_dataset('h0', desc=case_desc, file_prefix=trim(case_name), &
-      time_step=time_step_h0, mpi_comm=proc%comm_io, ngroups=output_ngroups, async=use_async_io)
+      time_step=time_step_h0, time_in_seconds=time_in_seconds_h0, &
+      mpi_comm=proc%comm_io, ngroups=output_ngroups, async=use_async_io)
     ! Global attributes
     call fiona_add_att('h0', 'planet', planet)
     call namelist_add_atts('h0')
@@ -216,6 +221,7 @@ contains
     call fiona_add_var('h0', 'area', long_name='Cell area', units='m2', dim_names=['lat'], dtype=output_h0_dtype)
     select case (planet)
     case ('mars')
+      call fiona_add_var('h0', 'MY', long_name='Mars Year', units='', dim_names=['time'], dtype=output_h0_dtype)
       call fiona_add_var('h0', 'Ls', long_name='Solar longitude', units='deg', dim_names=['time'], dtype=output_h0_dtype)
     end select
     if (.not. advection) then
@@ -264,6 +270,7 @@ contains
 
     select case (planet)
     case ('mars')
+      call fiona_output('h0', 'MY', curr_time%my)
       call fiona_output('h0', 'Ls', curr_time%solar_longitude() * deg)
     end select
 

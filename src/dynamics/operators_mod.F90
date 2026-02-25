@@ -122,7 +122,6 @@ contains
       call calc_ke                        (block, dstate,     substep)
       call calc_pv                        (block, dstate,     substep)
       call interp_pv                      (block, dstate, dt, substep)
-      if (baroclinic    ) call calc_t     (block, dstate)
       if (hydrostatic   ) call calc_gz    (block, dstate)
       if (baroclinic    ) call calc_rhod  (block, dstate)
     case (forward_pass)
@@ -131,7 +130,6 @@ contains
       call calc_pv                        (block, dstate,     substep)
       call interp_pv                      (block, dstate, dt, substep)
     case (backward_pass)
-      if (baroclinic    ) call calc_t     (block, dstate)
       if (hydrostatic   ) call calc_gz    (block, dstate)
       if (baroclinic    ) call calc_rhod  (block, dstate)
     end select

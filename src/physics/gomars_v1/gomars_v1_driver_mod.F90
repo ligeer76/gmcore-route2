@@ -310,6 +310,17 @@ contains
           state%pk_lev(i,k) = (state%p_lev(i,k) / state%ps(i))**rd_o_cpd
         end do
       end do
+#ifndef CHECK_TRACERS
+      ! Check negative dust mass and number mixing ratio!!!
+      do k = 1, mesh%nlev
+        do i = 1, mesh%ncol
+          if (state%q(i,k,iMa_dst) < 0 .or. state%q(i,k,iNb_dst) < 0) then
+            state%q(i,k,iMa_dst) = 0
+            state%q(i,k,iNb_dst) = 0
+          end if
+        end do
+      end do
+#endif
       end associate
     end do
 

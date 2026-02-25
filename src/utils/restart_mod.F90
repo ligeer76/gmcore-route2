@@ -31,6 +31,7 @@ module restart_mod
   use time_mod, old => old_time_idx
   use block_mod
   use tracer_mod
+  use physics_mod
   use latlon_field_types_mod
   use latlon_parallel_mod
 
@@ -132,6 +133,16 @@ contains
       call fiona_add_var('r0', 'tracer_types'      , long_name='Tracer types'                      , units='' , dim_names=[                    'ntracers        '], dtype='i4')
     end if
 
+    ! Physics update flags.
+    call fiona_add_att('r0', 'physics_updated_u' , merge(1, 0, blocks(1)%aux%updated_u ))
+    call fiona_add_att('r0', 'physics_updated_v' , merge(1, 0, blocks(1)%aux%updated_v ))
+    call fiona_add_att('r0', 'physics_updated_ps', merge(1, 0, blocks(1)%aux%updated_ps))
+    call fiona_add_att('r0', 'physics_updated_t' , merge(1, 0, blocks(1)%aux%updated_t ))
+    call fiona_add_att('r0', 'physics_updated_pt', merge(1, 0, blocks(1)%aux%updated_pt))
+    do i = 1, ntracers
+      call fiona_add_att('r0', 'physics_updated_q' // to_str(i), merge(1, 0, blocks(1)%aux%updated_q(i)))
+    end do
+
     call add_fields('r0', blocks(1)%dstate(1)%fields)
     call add_fields('r0', blocks(1)%static   %fields, static=.true.)
     call add_fields('r0', blocks(1)%aux      %fields)
@@ -144,6 +155,7 @@ contains
     do i = 1, nbatches
       call add_fields('r0', blocks(1)%adv_batches(i)%fields)
     end do
+    call physics_add_restart('r0')
 
     call fiona_start_output('r0', dble(elapsed_seconds), new_file=.true.)
     call fiona_output('r0', 'lon' , global_mesh%full_lon_deg(1:global_mesh%full_nlon), only_root=.true.)
@@ -195,6 +207,7 @@ contains
         end associate
       end do
       end associate
+      call physics_write_restart('r0', iblk)
     end do
 
     call fiona_end_output('r0')
@@ -209,10 +222,9 @@ contains
   subroutine restart_read()
 
     type(datetime_type) time
-    integer iblk, i, j, n
+    integer iblk, i, j, n, flag
     real(r8) time_value, time1, time2, dt
     character(50) time_units
-    class(*), pointer :: field
     character(30) start_time_str
     character(strlen_scheme) scheme_h, scheme_v
     character(strlen_loc   ) loc
@@ -308,6 +320,16 @@ contains
     end if
 
     do iblk = 1, size(blocks)
+      ! Physics update flags.
+      call fiona_get_att('r0', 'physics_updated_u' , flag); blocks(iblk)%aux%updated_u  = flag == 1
+      call fiona_get_att('r0', 'physics_updated_v' , flag); blocks(iblk)%aux%updated_v  = flag == 1
+      call fiona_get_att('r0', 'physics_updated_ps', flag); blocks(iblk)%aux%updated_ps = flag == 1
+      call fiona_get_att('r0', 'physics_updated_t' , flag); blocks(iblk)%aux%updated_t  = flag == 1
+      call fiona_get_att('r0', 'physics_updated_pt', flag); blocks(iblk)%aux%updated_pt = flag == 1
+      do i = 1, ntracers
+        call fiona_get_att('r0', 'physics_updated_q' // to_str(i), flag)
+        blocks(iblk)%aux%updated_q(i) = flag == 1
+      end do
       associate (mesh   => blocks(iblk)%mesh       , &
                  dstate => blocks(iblk)%dstate(old), &
                  static => blocks(iblk)%static     , &
@@ -318,12 +340,9 @@ contains
       call read_fields('r0', mesh, dstate%fields)
       call read_fields('r0', mesh, static%fields)
       call read_fields('r0', mesh, aux   %fields)
-      field => tracers(iblk)%q
-      call read_field ('r0', mesh, q     )
-      field => tracers(iblk)%qm
-      call read_field ('r0', mesh, qm    )
-      field => tracers(iblk)%qm_lev
-      call read_field ('r0', mesh, qm_lev)
+      call read_field ('r0', mesh, q            )
+      call read_field ('r0', mesh, qm           )
+      call read_field ('r0', mesh, qm_lev       )
       ! FIXME: We need to aqcuire tracer advection batches information from restart file, and register them.
       do i = 1, nbatches
         associate (batch => blocks(iblk)%adv_batches(i))
@@ -332,6 +351,7 @@ contains
         end associate
       end do
       end associate
+      call physics_read_restart('r0', iblk)
     end do
 
     call fiona_end_input('r0')
@@ -405,7 +425,8 @@ contains
     type is (latlon_field4d_type)
       if (.not. field%restart) return
       do i = 1, field%dim4_size
-        call fiona_add_var(dtag, field%var4_names(i), long_name=trim(field%long_name) // ' of ' // trim(field%var4_names(i)), &
+        call fiona_add_var(dtag, trim(field%name) // '_' // trim(field%var4_names(i)), &
+          long_name=trim(field%long_name) // ' of ' // trim(field%var4_names(i)), &
           units=field%units, dim_names=cell_dims_3d, dtype='r8')
       end do
     end select
@@ -505,7 +526,8 @@ contains
       start3d = [is,js,ks]
       count3d = [ie-is+1,je-js+1,ke-ks+1]
       do i = 1, field%dim4_size
-        call fiona_output(dtag, field%var4_names(i), field%d(is:ie,js:je,ks:ke,i), start=start3d, count=count3d)
+        call fiona_output(dtag, trim(field%name) // '_' // trim(field%var4_names(i)), &
+          field%d(is:ie,js:je,ks:ke,i), start=start3d, count=count3d)
       end do
     end select
 
@@ -606,7 +628,8 @@ contains
       start3d = [is,js,ks]
       count3d = [ie-is+1,je-js+1,ke-ks+1]
       do i = 1, field%dim4_size
-        call fiona_input(dtag, field%var4_names(i), field%d(is:ie,js:je,ks:ke,i), start=start3d, count=count3d)
+        call fiona_input(dtag, trim(field%name) // '_' // trim(field%var4_names(i)), &
+          field%d(is:ie,js:je,ks:ke,i), start=start3d, count=count3d)
         call fill_halo(field, i)
       end do
     end select
