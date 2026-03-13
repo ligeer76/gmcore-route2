@@ -34,6 +34,7 @@ module gomars_v1_tracers_mod
 
   public gomars_v1_tracers_init
   public ntracers
+  public tracer_names
 
   integer, public :: iMa_dst = 0
   integer, public :: iNb_dst = 0

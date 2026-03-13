@@ -25,7 +25,6 @@ module adv_mod
   use ffsl_mod
   use upwind_mod
   use weno_mod
-  use physics_mod
   use perf_mod
 
   implicit none
@@ -373,7 +372,6 @@ contains
           end do
           end associate
           call block%adv_batches(m)%copy_m_old(m_new)
-          if (tracer_batches(m) == 'moist') call physics_update_after_advection(block, new, dt_adv)
         end if
       end do
       call tracer_calc_qm(block)

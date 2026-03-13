@@ -17,6 +17,7 @@ module physics_mod
   use vert_coord_mod
   use block_mod
   use tracer_mod
+  use operators_mod
   use physics_types_mod
   use dp_coupling_mod
   use latlon_parallel_mod
@@ -36,9 +37,8 @@ module physics_mod
   public physics_init_stage3
   public physics_run
   public physics_update_after_dynamics
-  public physics_update_after_advection
-  public physics_update_after_physics
   public physics_update_after_rk_substep
+  public physics_update_after_physics
   public physics_final
   public physics_add_output
   public physics_output
@@ -225,7 +225,7 @@ contains
 
   subroutine physics_update_mgs(block, dstate, dt)
 
-    type(block_type), intent(in) :: block
+    type(block_type), intent(inout) :: block
     type(dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
@@ -243,13 +243,16 @@ contains
       end do
     end do
     call fill_halo(mgs)
+    call calc_mg (block, dstate)
+    call calc_dmg(block, dstate)
+    call calc_ph (block, dstate)
     end associate
 
   end subroutine physics_update_mgs
 
   subroutine physics_update_pt(block, dstate, dt)
 
-    type(block_type), intent(in) :: block
+    type(block_type), intent(inout) :: block
     type(dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
@@ -274,6 +277,8 @@ contains
         do k = mesh%full_kds, mesh%full_kde
           do j = mesh%full_jds, mesh%full_jde
             do i = mesh%full_ids, mesh%full_ide
+              ! t%d(i,j,k) = t%d(i,j,k) + dt * dtdt%d(i,j,k)
+              ! pt%d(i,j,k) = potential_temperature(t%d(i,j,k), p%d(i,j,k))
               ddmgdt = vert_coord_calc_ddmgdt(k, dpsdt%d(i,j))
               dmgdt  = vert_coord_calc_dmgdt (k, dpsdt%d(i,j))
               pk = (p%d(i,j,k) / p0)**rd_o_cpd
@@ -330,6 +335,7 @@ contains
       end if
     end if
     call fill_halo(pt, async=.true.)
+    call calc_t(block, dstate)
     end associate
 
   end subroutine physics_update_pt
@@ -389,11 +395,11 @@ contains
       call physics_update_mgs(block, block%dstate(itime), dt)
       call physics_update_pt (block, block%dstate(itime), dt)
       call physics_update_q  (block, block%dstate(itime), dt)
-    case (14)
+    case (12)
       call physics_update_uv (block, block%dstate(itime), dt)
       call physics_update_mgs(block, block%dstate(itime), dt)
       call physics_update_q  (block, block%dstate(itime), dt)
-    case (6)
+    case (31)
       call physics_update_uv (block, block%dstate(itime), dt)
       call physics_update_pt (block, block%dstate(itime), dt)
     end select
@@ -402,37 +408,52 @@ contains
 
   end subroutine physics_update_after_dynamics
 
-  subroutine physics_update_after_advection(block, itime, dt)
+  subroutine physics_update_after_rk_substep(block, dstate, dt, pass)
 
     type(block_type), intent(inout) :: block
-    integer, intent(in) :: itime
+    type(dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
+    integer, intent(in) :: pass
 
-    call perf_start('physics_update_after_advection')
+    if (physics_suite == 'N/A') return
+
+    call perf_start('physics_update_after_rk_substep')
 
     select case (pdc_type)
     case (2)
-      call physics_update_uv (block, block%dstate(itime), dt)
-      call physics_update_mgs(block, block%dstate(itime), dt)
-      call physics_update_pt (block, block%dstate(itime), dt)
-      call physics_update_q  (block, block%dstate(itime), dt)
-    case (24)
-      call physics_update_uv (block, block%dstate(itime), dt)
-      call physics_update_mgs(block, block%dstate(itime), dt)
-      call physics_update_q  (block, block%dstate(itime), dt)
-    case (5)
-      call physics_update_q  (block, block%dstate(itime), dt)
+      select case (pass)
+      case (backward_pass)
+        call physics_update_uv (block, dstate, dt)
+      case (forward_pass)
+        call physics_update_mgs(block, dstate, dt)
+        call physics_update_pt (block, dstate, dt)
+        call physics_update_q  (block, dstate, dt)
+      end select
+    case (12)
+      select case (pass)
+      case (forward_pass)
+        call physics_update_pt (block, dstate, dt)
+      end select
+    case (32)
+      select case (pass)
+      case (forward_pass)
+        call physics_update_pt (block, dstate, dt)
+      case (backward_pass)
+        call physics_update_uv (block, dstate, dt)
+      end select
     end select
 
-    call perf_stop('physics_update_after_advection')
+    call perf_stop('physics_update_after_rk_substep')
 
-  end subroutine physics_update_after_advection
+  end subroutine physics_update_after_rk_substep
 
   subroutine physics_update_after_physics(block, itime, dt)
 
     type(block_type), intent(inout) :: block
     integer, intent(in) :: itime
     real(r8), intent(in) :: dt
+
+    if (physics_suite == 'N/A') return
 
     if (.not. time_is_alerted('phys')) return
 
@@ -444,11 +465,7 @@ contains
       call physics_update_mgs(block, block%dstate(itime), dt)
       call physics_update_pt (block, block%dstate(itime), dt)
       call physics_update_q  (block, block%dstate(itime), dt)
-    case (34)
-      call physics_update_uv (block, block%dstate(itime), dt)
-      call physics_update_mgs(block, block%dstate(itime), dt)
-      call physics_update_q  (block, block%dstate(itime), dt)
-    case (6)
+    case (31, 32)
       call physics_update_mgs(block, block%dstate(itime), dt)
       call physics_update_q  (block, block%dstate(itime), dt)
     end select
@@ -456,43 +473,6 @@ contains
     call perf_stop('physics_update_after_physics')
 
   end subroutine physics_update_after_physics
-
-  subroutine physics_update_after_rk_substep(block, dstate, dt, pass)
-
-    type(block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
-    real(r8), intent(in) :: dt
-    integer, intent(in) :: pass
-
-    call perf_start('physics_update_after_rk_substep')
-
-    select case (pdc_type)
-    case (4)
-      select case (pass)
-      case (backward_pass)
-        call physics_update_uv (block, dstate, dt)
-      case (forward_pass)
-        call physics_update_mgs(block, dstate, dt)
-        call physics_update_pt (block, dstate, dt)
-        call physics_update_q  (block, dstate, dt)
-      end select
-    case (14, 24, 34)
-      select case (pass)
-      case (forward_pass)
-        call physics_update_pt (block, dstate, dt)
-      end select
-    case (5)
-      select case (pass)
-      case (backward_pass)
-        call physics_update_uv (block, dstate, dt)
-      case (forward_pass)
-        call physics_update_pt (block, dstate, dt)
-      end select
-    end select
-
-    call perf_stop('physics_update_after_rk_substep')
-
-  end subroutine physics_update_after_rk_substep
 
   subroutine physics_final()
 

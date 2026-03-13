@@ -769,12 +769,6 @@ contains
               end do
               cfly%d(i,j,k) = j + 1 - l + dm / mc
             end if
-            ! Clip CFL number that are out of range. This should be very rare and in the polar region.
-            ! if (abs(cfly%d(i,j,k)) >= 1) then
-            !   print *, cfly%d(i,j,k)
-            !   call log_warning('cfly exceeds 1 at (' // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // ')!', __FILE__, __LINE__)
-            ! end if
-            ! cfly%d(i,j,k) = min(max(cfly%d(i,j,k), -1.0_r8), 1.0_r8)
           end do
         end do
       end do
@@ -824,12 +818,6 @@ contains
               end do
               cfly%d(i,j,k) = j + 1 - l + dm / mc
             end if
-            ! Clip CFL number that are out of range. This should be very rare and in the polar region.
-            ! if (abs(cfly%d(i,j,k)) >= 1) then
-            !   print *, cfly%d(i,j,k)
-            !   call log_warning('cfly exceeds 1 at (' // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // ')!', __FILE__, __LINE__)
-            ! end if
-            ! cfly%d(i,j,k) = min(max(cfly%d(i,j,k), -1.0_r8), 1.0_r8)
           end do
         end do
       end do

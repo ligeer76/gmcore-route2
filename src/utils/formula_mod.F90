@@ -18,6 +18,7 @@ module formula_mod
   public wet_mixing_ratio
   public dry_mixing_ratio
   public dry_potential_temperature
+  public potential_temperature
   public modified_potential_temperature
   public temperature
   public temperature_from_virtual_temperature_and_wet_mixing_ratio

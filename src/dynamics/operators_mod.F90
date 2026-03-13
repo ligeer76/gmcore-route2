@@ -118,6 +118,7 @@ contains
 
     select case (pass)
     case (all_pass)
+      if (baroclinic    ) call calc_t     (block, dstate)
       call calc_mf                        (block, dstate, dt)
       call calc_ke                        (block, dstate,     substep)
       call calc_pv                        (block, dstate,     substep)
@@ -125,6 +126,7 @@ contains
       if (hydrostatic   ) call calc_gz    (block, dstate)
       if (baroclinic    ) call calc_rhod  (block, dstate)
     case (forward_pass)
+      if (baroclinic    ) call calc_t     (block, dstate)
       call calc_mf                        (block, dstate, dt)
       call calc_ke                        (block, dstate,     substep)
       call calc_pv                        (block, dstate,     substep)
