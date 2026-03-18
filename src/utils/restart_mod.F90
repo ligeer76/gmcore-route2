@@ -137,7 +137,6 @@ contains
     call fiona_add_att('r0', 'physics_updated_u' , merge(1, 0, blocks(1)%aux%updated_u ))
     call fiona_add_att('r0', 'physics_updated_v' , merge(1, 0, blocks(1)%aux%updated_v ))
     call fiona_add_att('r0', 'physics_updated_ps', merge(1, 0, blocks(1)%aux%updated_ps))
-    call fiona_add_att('r0', 'physics_updated_t' , merge(1, 0, blocks(1)%aux%updated_t ))
     call fiona_add_att('r0', 'physics_updated_pt', merge(1, 0, blocks(1)%aux%updated_pt))
     do i = 1, ntracers
       call fiona_add_att('r0', 'physics_updated_q' // to_str(i), merge(1, 0, blocks(1)%aux%updated_q(i)))
@@ -324,7 +323,6 @@ contains
       call fiona_get_att('r0', 'physics_updated_u' , flag); blocks(iblk)%aux%updated_u  = flag == 1
       call fiona_get_att('r0', 'physics_updated_v' , flag); blocks(iblk)%aux%updated_v  = flag == 1
       call fiona_get_att('r0', 'physics_updated_ps', flag); blocks(iblk)%aux%updated_ps = flag == 1
-      call fiona_get_att('r0', 'physics_updated_t' , flag); blocks(iblk)%aux%updated_t  = flag == 1
       call fiona_get_att('r0', 'physics_updated_pt', flag); blocks(iblk)%aux%updated_pt = flag == 1
       do i = 1, ntracers
         call fiona_get_att('r0', 'physics_updated_q' // to_str(i), flag)

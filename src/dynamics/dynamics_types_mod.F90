@@ -165,8 +165,6 @@ module dynamics_types_mod
     type(latlon_field3d_type) dudt_phys
     logical updated_v
     type(latlon_field3d_type) dvdt_phys
-    logical updated_t
-    type(latlon_field3d_type) dtdt_phys
     logical updated_pt
     type(latlon_field3d_type) dptdt_phys
     logical updated_ps
@@ -1569,16 +1567,6 @@ contains
         output          ='h1'                                                , &
         restart         =.true.                                              , &
         field           =this%dvdt_phys                                      )
-      call append_field(this%fields                                          , &
-        name            ='dtdt_phys'                                         , &
-        long_name       ='Physics tendency of t'                             , &
-        units           ='K s-1'                                             , &
-        loc             ='cell'                                              , &
-        mesh            =mesh                                                , &
-        halo            =halo                                                , &
-        output          ='h1'                                                , &
-        restart         =.true.                                              , &
-        field           =this%dtdt_phys                                      )
       call append_field(this%fields                                          , &
         name            ='dptdt_phys'                                        , &
         long_name       ='Physics tendency of pt'                            , &

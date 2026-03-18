@@ -256,83 +256,21 @@ contains
     type(dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
-    real(r8) ddmgdt, dmgdt, pk, qv
     integer i, j, k
 
     associate (mesh  => block%mesh          , &
-               dpsdt => block%aux%dpsdt_phys, & ! in
                dptdt => block%aux%dptdt_phys, & ! in
-               dtdt  => block%aux%dtdt_phys , & ! in
-               dqdt  => block%aux%dqdt_phys , & ! in
-               t     => block%aux%t         , & ! in
-               p     => dstate%p            , & ! in
                dmg   => dstate%dmg          , & ! in
-               q     => tracers(block%id)%q , & ! in
                pt    => dstate%pt           )   ! inout
     call wait_halo(pt)
-    if (block%aux%updated_t) then
-      ! ------------------------------------------------------------------------
-      ! Update temperature.
-      if (block%aux%updated_ps) then
-        do k = mesh%full_kds, mesh%full_kde
-          do j = mesh%full_jds, mesh%full_jde
-            do i = mesh%full_ids, mesh%full_ide
-              ! t%d(i,j,k) = t%d(i,j,k) + dt * dtdt%d(i,j,k)
-              ! pt%d(i,j,k) = potential_temperature(t%d(i,j,k), p%d(i,j,k))
-              ddmgdt = vert_coord_calc_ddmgdt(k, dpsdt%d(i,j))
-              dmgdt  = vert_coord_calc_dmgdt (k, dpsdt%d(i,j))
-              pk = (p%d(i,j,k) / p0)**rd_o_cpd
-              pt%d(i,j,k) = pt%d(i,j,k) + dt * (pt%d(i,j,k) * ddmgdt / dmg%d(i,j,k) + &
-                dtdt%d(i,j,k) / pk - rd_o_cpd * pt%d(i,j,k) / p%d(i,j,k) * dmgdt)
-            end do
+    if (block%aux%updated_pt) then
+      do k = mesh%full_kds, mesh%full_kde
+        do j = mesh%full_jds, mesh%full_jde
+          do i = mesh%full_ids, mesh%full_ide
+            pt%d(i,j,k) = pt%d(i,j,k) + dt * dptdt%d(i,j,k) / dmg%d(i,j,k)
           end do
         end do
-      else
-        if (idx_qv > 0) then
-          do k = mesh%full_kds, mesh%full_kde
-            do j = mesh%full_jds, mesh%full_jde
-              do i = mesh%full_ids, mesh%full_ide
-                pk = (p%d(i,j,k) / p0)**rd_o_cpd
-                qv = q%d(i,j,k,idx_qv)
-                pt%d(i,j,k) = pt%d(i,j,k) + dt * ((1 + rv_o_rd * qv) * dtdt%d(i,j,k) + &
-                  rv_o_rd * t%d(i,j,k) * dqdt%d(i,j,k,idx_qv) / dmg%d(i,j,k)) / pk
-              end do
-            end do
-          end do
-        else
-          do k = mesh%full_kds, mesh%full_kde
-            do j = mesh%full_jds, mesh%full_jde
-              do i = mesh%full_ids, mesh%full_ide
-                pk = (p%d(i,j,k) / p0)**rd_o_cpd
-                pt%d(i,j,k) = pt%d(i,j,k) + dt * dtdt%d(i,j,k) / pk
-              end do
-            end do
-          end do
-        end if
-      end if
-    else if (block%aux%updated_pt) then
-      ! ------------------------------------------------------------------------
-      ! Update potential temperature.
-      if (idx_qv > 0) then
-        do k = mesh%full_kds, mesh%full_kde
-          do j = mesh%full_jds, mesh%full_jde
-            do i = mesh%full_ids, mesh%full_ide
-              pk = (p%d(i,j,k) / p0)**rd_o_cpd
-              qv = q%d(i,j,k,idx_qv)
-              pt%d(i,j,k) = pt%d(i,j,k) + dt * ((1 + rv_o_rd * qv) * dptdt%d(i,j,k) + &
-                rv_o_rd * pt%d(i,j,k) * dqdt%d(i,j,k,idx_qv)) / dmg%d(i,j,k)
-            end do
-          end do
-        end do
-      else
-        do k = mesh%full_kds, mesh%full_kde
-          do j = mesh%full_jds, mesh%full_jde
-            do i = mesh%full_ids, mesh%full_ide
-              pt%d(i,j,k) = pt%d(i,j,k) + dt * dptdt%d(i,j,k) / dmg%d(i,j,k)
-            end do
-          end do
-        end do
-      end if
+      end do
     end if
     call fill_halo(pt, async=.true.)
     call calc_t(block, dstate)

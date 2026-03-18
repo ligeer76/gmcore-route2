@@ -14,6 +14,7 @@ module dp_coupling_mod
   use block_mod
   use physics_types_mod
   use formula_mod
+  use vert_coord_mod
   use latlon_parallel_mod
   use tracer_mod
   use simple_physics_driver_mod, only: simple_objects => objects
@@ -205,12 +206,12 @@ contains
       class(physics_tend_type), intent(inout) :: ptend
 
       integer i, j, k, m, icol
+      real(r8) t, pt, p, pk, dp, qv, dtdt, dqvdt, ddmgdt, dmgdt
 
       associate (mesh   => block%mesh          , &
                  dstate => block%dstate(itime) , &
                  dudt   => block%aux%dudt_phys , & ! out
                  dvdt   => block%aux%dvdt_phys , & ! out
-                 dtdt   => block%aux%dtdt_phys , & ! out
                  dptdt  => block%aux%dptdt_phys, & ! out
                  dpsdt  => block%aux%dpsdt_phys, & ! out
                  dqdt   => block%aux%dqdt_phys , & ! out
@@ -280,21 +281,48 @@ contains
         end if
       end do
       ! ------------------------------------------------------------------------
-      ! Temperature of potential temperature tendency
-      block%aux%updated_t  = ptend%updated_t
-      block%aux%updated_pt = ptend%updated_pt
+      ! Potential temperature tendency
       if (ptend%updated_t) then
-        do k = mesh%full_kds, mesh%full_kde
-          icol = 1
-          do j = mesh%full_jds, mesh%full_jde
-            do i = mesh%full_ids, mesh%full_ide
-              dtdt%d(i,j,k) = ptend%dtdt(icol,k)
-              icol = icol + 1
+        block%aux%updated_pt = .true.
+        if (ptend%updated_ps) then ! Mars
+          do k = mesh%full_kds, mesh%full_kde
+            icol = 1
+            do j = mesh%full_jds, mesh%full_jde
+              do i = mesh%full_ids, mesh%full_ide
+                t      = block%aux%t%d(i,j,k)
+                p      = dstate%mg%d(i,j,k)
+                dp     = dstate%dmg%d(i,j,k)
+                pk     = (p / p0)**rd_o_cpd
+                pt     = dstate%pt%d(i,j,k)
+                dtdt   = ptend%dtdt(icol,k)
+                ddmgdt = vert_coord_calc_ddmgdt(k, ptend%dpsdt(icol))
+                dmgdt  = vert_coord_calc_dmgdt (k, ptend%dpsdt(icol))
+                dptdt%d(i,j,k) = pt * ddmgdt + dp * (dtdt / pk - rd_o_cpd * pt / p * dmgdt)
+                icol = icol + 1
+              end do
             end do
           end do
-        end do
-        if (ptend_pole_avg) call pole_avg(dtdt)
+        else if (idx_qv > 0 .and. ptend%updated_q(idx_qv)) then
+          do k = mesh%full_kds, mesh%full_kde
+            icol = 1
+            do j = mesh%full_jds, mesh%full_jde
+              do i = mesh%full_ids, mesh%full_ide
+                t     = block%aux%t%d(i,j,k)
+                p     = dstate%ph%d(i,j,k)
+                dp    = dstate%dmg%d(i,j,k)
+                pk    = (p / p0)**rd_o_cpd
+                qv    = pstate%q(icol,k,idx_qv)
+                dtdt  = ptend%dtdt(icol,k)
+                dqvdt = ptend%dqdt(icol,k,idx_qv)
+                dptdt%d(i,j,k) = dp / pk * ((1 + rv_o_rd * qv) * dtdt + rv_o_rd * t * dqvdt)
+                icol = icol + 1
+              end do
+            end do
+          end do
+        end if
+        if (ptend_pole_avg) call pole_avg(dptdt)
       else if (ptend%updated_pt) then
+        block%aux%updated_pt = .true.
         do k = mesh%full_kds, mesh%full_kde
           icol = 1
           do j = mesh%full_jds, mesh%full_jde
