@@ -19,6 +19,7 @@ module smag_damp_mod
   use block_mod
   use interp_mod
   use tracer_mod
+  use operators_mod
   use filter_mod
   use perf_mod
 
@@ -207,6 +208,7 @@ contains
       end do
     end do
     call fill_halo(pt, async=.true.)
+    call calc_t(block, dstate)
     end associate
 
     call perf_stop('smag_damp_run')
