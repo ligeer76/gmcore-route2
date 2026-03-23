@@ -22,7 +22,7 @@ module gomars_v1_const_mod
   ! Number of soil layers
   integer , parameter :: nsoil     = 40
   ! Number of aerosol tracers
-  integer , parameter :: naer      = 5
+  integer             :: naer      = 5
   integer , parameter :: nbin_aer  = 4
   ! Tracer size bin for radiation
   integer , parameter :: nbin_rt   = 20

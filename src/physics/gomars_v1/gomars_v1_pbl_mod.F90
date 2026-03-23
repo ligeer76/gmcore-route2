@@ -60,7 +60,6 @@ contains
     associate (mesh       => state%mesh      , &
                zs         => state%zs        , & ! in
                ps         => state%ps        , & ! in
-               ts         => state%ts        , & ! in
                tg         => state%tg        , & ! in
                npcflag    => state%npcflag   , & ! in
                t          => state%t         , & ! inout
@@ -148,17 +147,17 @@ contains
         fh = sqrt(1 - 64.0_r8 * rib)
       end if
       ! Calculate the drag coefficients.
-      cdm(i) = fm * (ka / lnzz)**2
+      cdm(i) = sqrt(fm) * ka / lnzz
       cdh(i) = sqrt(fh) * ka / lnzz
       ! Calculate the friction velocity.
-      ustar(i) = sqrt(cdm(i)) * wsp
+      ustar(i) = cdm(i) * wsp
       ! Calculate the temperature scale.
       tstar(i) = cdh(i) * dpt
       ! ------------------------------------------------------------------------
       ! Diagnose the surface stress and heat fluxes.
-      rhos      =  dry_air_density(ts(i), ps(i))
-      taux  (i) =  rhos * ustar(i)**2 * u(i,nlev) / wsp
-      tauy  (i) =  rhos * ustar(i)**2 * v(i,nlev) / wsp
+      rhos      =  dry_air_density(t(i,nlev), p(i,nlev))
+      taux  (i) =  rhos * ustar(i)**2 * u(i,nlev) / (wsp + 1.0e-16)
+      tauy  (i) =  rhos * ustar(i)**2 * v(i,nlev) / (wsp + 1.0e-16)
       ht_pbl(i) = -rhos * cpd * ustar(i) * tstar(i)
       rhouch(i) =  rhos * cpd * ustar(i) * cdh  (i)
       ! ------------------------------------------------------------------------
@@ -171,7 +170,7 @@ contains
       ! Solve the implicit diffusion equations.
       ! Momentum
       kdf       = km(i,:)
-      bnd       = dt / dz(i,nlev) * sqrt(cdm(i)) * ustar(i)
+      bnd       = dt / dz(i,nlev) * cdm(i) * ustar(i)
       rhs       = 0
       ! - Zonal wind
       var       = rho(i,:) * u(i,:)
@@ -191,7 +190,7 @@ contains
       pt(i,:)   = var / rho(i,:)
       ! Water vapor
       kdf       = kh(i,:)
-      bnd       = dt / dz(i,nlev) * ustar(i) * cdh(i) * coef
+      bnd       = dt / dz(i,nlev) * cdh(i) * ustar(i) * coef
       rhs       = 0
       var       = rho(i,:) * q(i,:,iMa_vap)
       rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * rho(i,nlev) * cdh(i) * ustar(i) * qsat * coef

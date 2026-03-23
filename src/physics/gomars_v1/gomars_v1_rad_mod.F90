@@ -55,7 +55,7 @@ module gomars_v1_rad_mod
   real(r8), allocatable, dimension(:) :: fzeroi
   real(r8), allocatable, dimension(:) :: fzerov
 
-  real(r8) qextref, ptop
+  real(r8) ptop
   real(r8), allocatable, dimension(:) :: wv
   real(r8), allocatable, dimension(:) :: wi
 
@@ -261,7 +261,7 @@ contains
       wnov  (is) = 0.5_r8 * (bwnv(is+1) + bwnv(is))
       dwnv  (is) = bwnv(is+1) - bwnv(is)
       wavev (is) = 1.0e+4_r8 / wnov(is)
-      tauray(is) = (8.7_r8 / g) * (1.527_r8 * (1 + 0.013_r8 / wavev(is)**2)/ wavev(is)**4) / pray0
+      tauray(is) = (8.7_r8 / g) * (1.527_r8 * (1 + 0.013_r8 / wavev(is)**2) / wavev(is)**4) / pray0
     end do
 
     ! Set infrared spectrum.
@@ -274,7 +274,7 @@ contains
     ! For each IR wavelength interval, compute the integral of B(T), the
     ! Planck function, divided by the wavelength interval, in cm-1.  The
     ! integration is in MKS units, the final answer is the same as the
-    ! original planck.f; W m^-2 wavenumber^-1, where wavenumber is in CM^-1.
+    ! original planck.f; W m-2 wavenumber-1, where wavenumber is in cm-1.
     do is = 1, nspecti
       a = 1.0e-2_r8 / bwni(is+1)
       b = 1.0e-2_r8 / bwni(is  )
@@ -471,7 +471,8 @@ contains
                fuptopi      => state%fuptopi     , & ! out
                fupsfci      => state%fupsfci     , & ! out
                fdnsfci      => state%fdnsfci     , & ! out
-               qrad         => state%qrad        )   ! out
+               qrad         => state%qrad        , & ! out
+               ssun         => state%ssun        )   ! out
     do i = 1, mesh%ncol
       ! ------------------------------------------------------------------------
       ! Update surface albedo.
@@ -577,6 +578,11 @@ contains
       ! Update stratospheric temperature.
       nonlte = 2.2e2_r8 * ptrop / (1 + 2.2e2_r8 * ptrop)
       tstrat(i) = tstrat(i) + dt * (suntot(3) * nonlte + irtot(3)) / (cpd * ptrop / g)
+      ! Set total absorption of solar energy by the atmosphere.
+      ssun(i) = 0
+      do k = 3, 2 * nlev + 3, 2
+        ssun(i) = ssun(i) + suntot(k)
+      end do
     end do
     end associate
 
@@ -1995,8 +2001,8 @@ contains
             ! First, the initial interval (P=1e-6 to 1e-5)
             n = 1 
             do m = 1, 5
-              x     = pint(m)
-              xi(1) = pref(n)
+              x     = pint(m  )
+              xi(1) = pref(n  )
               xi(2) = pref(n+1)
               xi(3) = pref(n+2)
               xi(4) = pref(n+3)
@@ -2010,7 +2016,7 @@ contains
             do n = 2, npref - 2
               do m = 1, 5
                 i     = (n - 1) * 5 + m
-                x     = pint(i)
+                x     = pint(i  )
                 xi(1) = pref(n-1)
                 xi(2) = pref(n  )
                 xi(3) = pref(n+1)
@@ -2027,14 +2033,14 @@ contains
             n = npref - 1
             do m = 1, 5
               i     = (n - 1) * 5 + m
-              x     = pint(i)
+              x     = pint(i  )
               xi(1) = pref(n-2)
               xi(2) = pref(n-1)
-              xi(3) = pref(n)
+              xi(3) = pref(n  )
               xi(4) = pref(n+1)
               yi(1) = co2i8(nt,n-2,nh,nw,ng)
               yi(2) = co2i8(nt,n-1,nh,nw,ng)
-              yi(3) = co2i8(nt,n,nh,nw,ng)
+              yi(3) = co2i8(nt,n  ,nh,nw,ng)
               yi(4) = co2i8(nt,n+1,nh,nw,ng)
               call lagrange(x, xi, yi, ans)
               co2i(nt,i,nh,nw,ng) = 10.0**ans

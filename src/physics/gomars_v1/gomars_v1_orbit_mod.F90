@@ -40,14 +40,10 @@ module gomars_v1_orbit_mod
   ! Obliquity (rad)
   real(r8), parameter :: obliq     = 25.2193_r8 * rad
   real(r8), parameter :: sin_obliq = sin(obliq)
-  ! Eccentricity (rad)
+  ! Eccentricity (rad) - 0.093412330480682065
   real(r8), parameter :: eccen     = (raphe - rperi) / (raphe + rperi)
-  ! real(r8), parameter :: eccen     = 0.093379
-  ! Semimajor axis (AU)
+  ! Semimajor axis (AU) - 1.5236619522140840
   real(r8), parameter :: semia     = rperi / (1 - eccen) * au
-  ! real(r8), parameter :: semia     = 1.52369
-  ! Semi-laus rectum
-  real(r8), parameter :: pelip     = 0.5_r8 * (raphe + rperi) * (1 - eccen**2) * au
   ! Sol day per Martian year
   real(r8), parameter :: year_sol  = mars_sol_per_mars_year
   ! Sol day at perihelion (in datetime library)
@@ -138,8 +134,8 @@ contains
       lon0 = lon(i) - pi
       c1  = sin_decl * sin_lat(i)
       c2  = cos_decl * cos_lat(i)
-      adt = pi2 * (dt / earth_day_seconds)
-      t1  = pi2 * time_of_day
+      adt = pi2 * (dt / mars_sol_seconds_model)
+      t1  = pi2 * time_of_day - 0.5 * adt
       t2  = t1 + adt
       c3  = t1 + lon0
       c4  = t2 + lon0
@@ -159,17 +155,21 @@ contains
         if (trr > t2) then
           tr1 = pi2 - tr1
           trr = tr1 - lon0
-          if (trr < t1) trr = trr + pi2
-          if (trr > t2) trr = trr - pi2
+          if (trr < t1 .or. trr > t2) then
+            if (trr < t1) trr = trr + pi2
+            if (trr > t2) trr = trr - pi2
+          end if
         else if (trr < t1) then
           trr = trr + pi2
-          if (.not. (trr >= t1 .and. trr <= t2)) then
+          if (trr < t1 .or. trr > t2) then
             trr = trr + pi2
-            if (.not. (trr >= t1 .and. trr <= t2)) then
+            if (trr < t1 .or. trr > t2) then
               tr1 = pi2 - tr1
               trr = tr1 - lon0
-              if (trr < t1) trr = trr + pi2
-              if (trr > t2) trr = trr - pi2
+              if (trr < t1 .or. trr > t2) then
+                if (trr < t1) trr = trr + pi2
+                if (trr > t2) trr = trr - pi2
+              end if
             end if
           end if
         end if

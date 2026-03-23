@@ -64,7 +64,7 @@ module gomars_v1_types_mod
     real(r8), allocatable, dimension(:,  :,:) :: detau
     ! Downward solar flux at the surface (W m-2)
     real(r8), allocatable, dimension(    :  ) :: solar_sfc_dn   ! solar
-    ! Total absorption of solar energy by the atmosphere (?)
+    ! Total absorption of solar energy by the atmosphere (W m-2)
     real(r8), allocatable, dimension(:      ) :: ssun
     !
     real(r8), allocatable, dimension(:      ) :: fluxsfc
@@ -108,9 +108,9 @@ module gomars_v1_types_mod
     real(r8), allocatable, dimension(:      ) :: h2osub_sfc     ! subflux
     ! [restart] Water ice on the surface (???)
     real(r8), allocatable, dimension(:      ) :: h2oice_sfc     ! gndice
-    ! Wind stress dust lifting flux (kg m-2 s-1)
+    ! Wind stress dust lifting flux (kg m-2)
     real(r8), allocatable, dimension(:      ) :: dstflx_wsl
-    ! Dust devil lifting flux (kg m-2 s-1)
+    ! Dust devil lifting flux (kg m-2)
     real(r8), allocatable, dimension(:      ) :: dstflx_ddl
     ! Square of Mars distance from sun
     real(r8) :: rsdist

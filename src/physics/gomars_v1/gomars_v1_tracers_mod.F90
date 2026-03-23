@@ -27,6 +27,7 @@ module gomars_v1_tracers_mod
   use tracer_mod
   use gomars_v1_const_mod
   use gomars_v1_types_mod
+  use gomars_v1_namelist_mod
 
   implicit none
 
@@ -49,20 +50,31 @@ contains
 
     real(r8), intent(in) :: dt_adv
 
+    naer = 0
+
     ! Water vapor is not size-dependent, so there is no water vapor number mixing ratio.
     ! The number of dust cores is assumed to equal to the number of ice particles.
-    call tracer_add('mars', dt_adv, 'qm_dst', 'Dust mass mixing ratio'       , 'kg kg-1')
-    iMa_dst = ntracers
-    call tracer_add('mars', dt_adv, 'qn_dst', 'Dust number mixing ratio'     , 'kg-1'   )
-    iNb_dst = ntracers
-    call tracer_add('mars', dt_adv, 'qm_cld', 'Ice cloud mass mixing ratio'  , 'kg kg-1')
-    iMa_cld = ntracers
-    call tracer_add('mars', dt_adv, 'qn_cld', 'Ice cloud number mixing ratio', 'kg-1'   )
-    iNb_cld = ntracers
-    call tracer_add('mars', dt_adv, 'qm_ccn', 'Dust core mass mixing ratio'  , 'kg kg-1')
-    iMa_cor = ntracers
-    call tracer_add('mars', dt_adv, 'qm_vap', 'Water vapor mass mixing ratio', 'kg kg-1')
-    iMa_vap = ntracers
+    if (active_dust) then
+      call tracer_add('mars', dt_adv, 'qm_dst', 'Dust mass mixing ratio'       , 'kg kg-1')
+      iMa_dst = ntracers
+      naer = naer + 1
+      call tracer_add('mars', dt_adv, 'qn_dst', 'Dust number mixing ratio'     , 'kg-1'   )
+      iNb_dst = ntracers
+      naer = naer + 1
+    end if
+    if (active_water) then
+      call tracer_add('mars', dt_adv, 'qm_cld', 'Ice cloud mass mixing ratio'  , 'kg kg-1')
+      iMa_cld = ntracers
+      naer = naer + 1
+      call tracer_add('mars', dt_adv, 'qn_cld', 'Ice cloud number mixing ratio', 'kg-1'   )
+      iNb_cld = ntracers
+      naer = naer + 1
+      call tracer_add('mars', dt_adv, 'qm_ccn', 'Dust core mass mixing ratio'  , 'kg kg-1')
+      iMa_cor = ntracers
+      naer = naer + 1
+      call tracer_add('mars', dt_adv, 'qm_vap', 'Water vapor mass mixing ratio', 'kg kg-1')
+      iMa_vap = ntracers
+    end if
 
     if (allocated(physics_use_wet_tracers)) deallocate(physics_use_wet_tracers)
     allocate(physics_use_wet_tracers(ntracers))

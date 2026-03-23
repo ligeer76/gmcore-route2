@@ -232,7 +232,7 @@ contains
                 exit
               end if
             end if
-            if (abs(dx) < 1.0e-3) then
+            if (abs(dx) < 1.0d-3) then
               done = .true.
               exit
             end if
@@ -280,6 +280,8 @@ contains
             dpsdt     (i) =  tgp / dt * g
             co2ice_sfc(i) = -tgp
           else
+            dpsdt     (i) = 0
+            co2ice_sfc(i) = 0
             ! This term represents the last amounts of ice evaporating resulting in an
             ! increase in tg.
             tg        (i) = tsat + tgp * xlhtc * sqrdy / zin(i,1)
@@ -301,10 +303,10 @@ contains
         end if
 
         ! FIXME: 这个检查有必要吗？
-        if (.not. npcflag(i) .and. h2osub_sfc(i) > qsfc(i,iMa_vap)) then
-          call log_error('Excessive water sublimation on the ground!', __FILE__, __LINE__)
-          h2osub_sfc(i) = qsfc(i,iMa_vap)
-        end if
+        ! if (.not. npcflag(i) .and. h2osub_sfc(i) > qsfc(i,iMa_vap)) then
+        !   call log_error('Excessive water sublimation on the ground!', __FILE__, __LINE__)
+        !   h2osub_sfc(i) = qsfc(i,iMa_vap)
+        ! end if
 
         if (lat(i) < 0) then
           emg15  = eg15co2s
@@ -324,8 +326,8 @@ contains
           co2ice_sfc(i) = -tgp
         else
           dpsdt     (i) = co2ice_sfc(i) / dt * g
-          tg        (i) = tsat + tgp * xlhtc * sqrdy / zin(i,1)
           co2ice_sfc(i) = 0
+          tg        (i) = tsat + tgp * xlhtc * sqrdy / zin(i,1)
         end if
       end if
       ! Setup the tridiagonal matrix.
@@ -347,11 +349,7 @@ contains
       ! Call tridiagonal solver to update soil temperature.
       call tridiag_thomas(a, b, c, d, stemp(i,:))
       ! Calculate the CO2 condensation temperature at the surface.
-      ! FIXME: 这个检查有必要吗？
-      ! tsat = dewpoint_temperature_mars(ps(i))
-      if (tg(i) < tsat .and. co2ice_sfc(i) > 0) then
-        print *, tg(i), tsat, co2ice_sfc(i)
-        call log_error('tg < tsat with CO2 ice on the ground!', __FILE__, __LINE__)
+      if (tg(i) < tsat .or. co2ice_sfc(i) > 0) then
         tg(i) = tsat
       end if
     end do

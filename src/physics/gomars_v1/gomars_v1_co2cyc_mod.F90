@@ -63,9 +63,9 @@ contains
       do k = 1, mesh%nlev
         tsat = dewpoint_temperature_mars(p(i,k))
         if (t(i,k) < tsat) then
-          dm   (  k) = cpd * (tsat - t(i,k)) * dp(i,k) / g / xlhtc
-          t    (i,k) = tsat
-          condens    = condens + dm(k) / dt
+          dm(  k) = cpd * (tsat - t(i,k)) * dp(i,k) / g / xlhtc
+          t (i,k) = tsat
+          condens = condens + dm(k) / dt
         end if
       end do
       ! ------------------------------------------------------------------------
@@ -118,12 +118,12 @@ contains
           do k = k_scavup, k_scavdn
             if (k_scavdn == mesh%nlev) then
               ! If condensation occurs down to the surface, put all aerosols on the surface (in fact, only the cloud mass matters).
-              qsfc       (i,iMa_vap) = qsfc       (i,iMa_vap) + scaveff * q(i,k,iMa_cld) * dp(i,k) / g
-              qsfc       (i,iMa_dst) = qsfc       (i,iMa_dst) + scaveff * q(i,k,iMa_dst) * dp(i,k) / g
-              qsfc       (i,iMa_cor) = qsfc       (i,iMa_cor) + scaveff * q(i,k,iMa_cor) * dp(i,k) / g
-              qflx_sfc_dn(i,iMa_dst) = qflx_sfc_dn(i,iMa_dst) + scaveff * q(i,k,iMa_dst) * dp(i,k) / g / dt
-              qflx_sfc_dn(i,iMa_cor) = qflx_sfc_dn(i,iMa_cor) + scaveff * q(i,k,iMa_cor) * dp(i,k) / g / dt
-              qflx_sfc_dn(i,iMa_cld) = qflx_sfc_dn(i,iMa_cld) + scaveff * q(i,k,iMa_cld) * dp(i,k) / g / dt
+              if (iMa_vap > 0) qsfc       (i,iMa_vap) = qsfc       (i,iMa_vap) + scaveff * q(i,k,iMa_cld) * dp(i,k) / g
+              if (iMa_dst > 0) qsfc       (i,iMa_dst) = qsfc       (i,iMa_dst) + scaveff * q(i,k,iMa_dst) * dp(i,k) / g
+              if (iMa_cor > 0) qsfc       (i,iMa_cor) = qsfc       (i,iMa_cor) + scaveff * q(i,k,iMa_cor) * dp(i,k) / g
+              if (iMa_dst > 0) qflx_sfc_dn(i,iMa_dst) = qflx_sfc_dn(i,iMa_dst) + scaveff * q(i,k,iMa_dst) * dp(i,k) / g / dt
+              if (iMa_cor > 0) qflx_sfc_dn(i,iMa_cor) = qflx_sfc_dn(i,iMa_cor) + scaveff * q(i,k,iMa_dst) * dp(i,k) / g / dt
+              if (iMa_cld > 0) qflx_sfc_dn(i,iMa_cld) = qflx_sfc_dn(i,iMa_cld) + scaveff * q(i,k,iMa_dst) * dp(i,k) / g / dt
             else
               ! If condensation occurs in a restricted portion, put aerosols in the highest layer unaffected by CO2 condensation.
               do m = 1, naer

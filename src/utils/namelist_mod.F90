@@ -32,11 +32,7 @@ module namelist_mod
   real(r8)        :: dt_adv                   = 0
   real(r8)        :: dt_phys                  = 0
   ! Physics-dynamics coupling type
-  ! 1 : Update dynamics and tracers after dynamics.
-  ! 2 : Update dynamics and tracers after advection.
-  ! 3 : Update dynamics and tracers after physics.
-  ! 14: Update modified potential temperature in RK substeps and others like 1.
-  integer         :: pdc_type                 = 14
+  integer         :: pdc_type                 = 32
   logical         :: ptend_pole_avg           = .false.
 
   character(256)  :: case_desc                = 'N/A'

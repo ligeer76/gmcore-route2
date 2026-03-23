@@ -77,17 +77,17 @@ contains
     allocate(rho_aer(ntracers))
     allocate(std_aer(ntracers))
 
-    rho_aer(iMa_dst) = rho_dst
-    rho_aer(iNb_dst) = rho_dst
-    rho_aer(iMa_cld) = rho_ice
-    rho_aer(iNb_cld) = rho_ice
-    rho_aer(iMa_cor) = rho_ice
+    if (iMa_dst > 0) rho_aer(iMa_dst) = rho_dst
+    if (iNb_dst > 0) rho_aer(iNb_dst) = rho_dst
+    if (iMa_cld > 0) rho_aer(iMa_cld) = rho_ice
+    if (iNb_cld > 0) rho_aer(iNb_cld) = rho_ice
+    if (iMa_cor > 0) rho_aer(iMa_cor) = rho_ice
 
-    std_aer(iMa_dst) = dev_dst
-    std_aer(iNb_dst) = dev_dst
-    std_aer(iMa_cld) = dev_ice
-    std_aer(iNb_cld) = dev_ice
-    std_aer(iMa_cor) = dev_ice
+    if (iMa_dst > 0) std_aer(iMa_dst) = dev_dst
+    if (iNb_dst > 0) std_aer(iNb_dst) = dev_dst
+    if (iMa_cld > 0) std_aer(iMa_cld) = dev_ice
+    if (iNb_cld > 0) std_aer(iNb_cld) = dev_ice
+    if (iMa_cor > 0) std_aer(iMa_cor) = dev_ice
 
     ! Initialize the aerosol size bins for microphysics.
     allocate(rad_aer (nbin_aer  ))
@@ -227,13 +227,12 @@ contains
                qflx_sfc_dn => state%qflx_sfc_dn)   ! inout
     do i = 1, mesh%ncol
       ! Update air density since temperature may be changed.
-      do k = 1, mesh%nlev
-        ! FIXME: Try dp / dz / g?
+      do k = 1, nlev
         rho    (i,k) = dry_air_density(t    (i,k), p    (i,k))
         rho_lev(i,k) = dry_air_density(t_lev(i,k), p_lev(i,k))
       end do
-      rho_lev(i,nlev+1) = dry_air_density(t(i,nlev), p(i,nlev))
-      do k = 1, mesh%nlev
+      rho_lev(i,nlev+1) = rho(i,nlev)
+      do k = 1, nlev
         do m = 1, naer
           q(i,k,m) = max(q(i,k,m), 0.0_r8)
           select case (m)
@@ -315,8 +314,8 @@ contains
     real(r8), intent(in   ) :: dz_lev      (nlev+1)
     real(r8), intent(in   ) :: kh          (nlev+1)        ! Vertical eddy coefficient from PBL (m2 s-1)
     real(r8), intent(inout) :: q           (nlev,ntracers)
-    real(r8), intent(inout) :: rcor        (nlev,naer    ) ! Particle radius (m)
-    real(r8), intent(inout) :: dens        (nlev,naer    ) ! Particle density (kg m-3)
+    real(r8), intent(in   ) :: rcor        (nlev,naer    ) ! Particle radius (m)
+    real(r8), intent(in   ) :: dens        (nlev,naer    ) ! Particle density (kg m-3)
     real(r8), intent(inout) :: w_sedim     (nlev,naer    ) ! Sedimentation velocity (m s-1)
     real(r8), intent(inout) :: deposit     (     ntracers)
     real(r8), intent(inout) :: qflx_sfc_dn (     ntracers) ! Tracer mass downward flux at the surface (kg m-2 s-1)
@@ -324,8 +323,8 @@ contains
     integer k, m
     real(r8) q_old(nlev)
     real(r8) wt       ! Terminal velocity (m s-1)
-    real(r8) dv       ! Gas molecule mean diffusion velocity (m s-1)
-    real(r8) mfp      ! Gas molecule mean free path (m)
+    real(r8) dv       ! Air dynamic viscosity (kg m-1 s-1)
+    real(r8) mfp      ! Air molecule mean free path (m)
     real(r8) kn       ! Knudsen number (<<1: continuum regime, ~1: transition regime >>1: free molecular regime)
     real(r8) cc       ! Cunningham slip correction factor
     real(r8) w
@@ -349,25 +348,29 @@ contains
     do m = 1, naer
       q_old = rho * q(:,m)
       q(:,m) = q_old
-      do k = 2, nlev
+      do k = 2, nlev + 1
         ! Calculate fall velocity on half levels.
         ! - Thermal velocity of CO2 molecules
         wt = sqrt(scale_co2 * t_lev(k))
-        ! - CO2 gas diffusion velocity
+        ! - Air dynamic viscosity
         dv = 1.59e-6_r8 * t_lev(k)**1.5_r8 / (t_lev(k) + 244.4_r8)
-        ! - CO2 gas mean free path
+        ! - Air mean free path
         mfp = 2 * dv / (rho_lev(k) * wt)
         ! - Knudsen number
-        kn = mfp / rcor(k,m)
+        kn = mfp / rcor(k-1,m)
         ! - Cunningham slip correction factor (Alvarez et al., 2024 gave 1.168 + 0.552 * exp(-0.990 / kn)
         cc = 1.246_r8 + 0.42_r8 * exp(-0.87_r8 / kn)
         ! - Fall velocity
-        w  = 2 * g * rcor(k,m)**2 * dens(k,m) / (9 * dv) * (1 + cc * kn)
+        w  = 2 * g * rcor(k-1,m)**2 * dens(k-1,m) / (9 * dv) * (1 + cc * kn)
         w  = -w * exp(-std_aer(m)**2)
         ! - Courant number
         cfl = w * dt / dz_lev(k)
         ! Correct the fall velocity accounting for mixing.
-        lnrho = log(rho(k-1) / rho(k))
+        if (k <= nlev) then
+          lnrho = log(rho(k-1) / rho(k))
+        else
+          lnrho = 1
+        end if
         if (kh(k) /= 0) then
           theta = 0.5_r8 * (w * dz_lev(k) / kh(k) + lnrho)
           if (theta /= 0) then
@@ -378,22 +381,24 @@ contains
         else
           sigma = 1
         end if
-        if (q_old(k) == 0) then
-          rap = 10
-          if (q_old(k-1) == 0) then
-            rap = 1
-          end if
-        else
-          rap = min(max(q_old(k-1) / q_old(k), 0.1_r8), 10.0_r8)
-        end if
-        if (.not. ((rap > 0.9 .and. rap < 1.1) .or. abs(w * dt) > dz(k))) then
-          if (w < 0) then
-            tmp1 = dz_lev(k) / log(rap)
-            tmp2 = dz_lev(k) / (w * dt) * (exp(-w * dt / tmp1) - 1) / (1 - rap)
-            w = -exp(log(-w) + abs(sigma) * log(tmp2))
-            ! w = w * exp(abs(sigma) * log((exp(-cfl * log(rap)) - 1) / (cfl * (1 - rap))))
+        if (k <= nlev) then
+          if (q_old(k) == 0) then
+            rap = 10
+            if (q_old(k-1) == 0) then
+              rap = 1
+            end if
           else
-            w = 0
+            rap = min(max(q_old(k-1) / q_old(k), 0.1_r8), 10.0_r8)
+          end if
+          if (.not. ((rap > 0.9 .and. rap < 1.1) .or. abs(w * dt) > dz(k))) then
+            if (w < 0) then
+              tmp1 = dz_lev(k) / log(rap)
+              tmp2 = dz_lev(k) / (w * dt) * (exp(-w * dt / tmp1) - 1) / (1 - rap)
+              w = -exp(log(-w) + abs(sigma) * log(tmp2))
+              ! w = w * exp(abs(sigma) * log((exp(-cfl * log(rap)) - 1) / (cfl * (1 - rap))))
+            else
+              w = 0
+            end if
           end if
         end if
         w_sedim(k-1,m) = w
@@ -421,8 +426,6 @@ contains
       ! Boundary conditions for the fluxes.
       ft(1) = 0
       fs(1) = 0
-      ft(nlev+1) = -w
-      fs(nlev+1) = 0
       ! Calculate the coefficients of the continuity equation.
       solve_implicit = .false.
       do k = 1, nlev
@@ -435,6 +438,7 @@ contains
         bs(k) = -ft(k)
         ds(k) = -fs(k+1)
       end do
+      solve_implicit = .true.
       if (solve_implicit) then
         do k = 1, nlev
           as(k) = ft(k)

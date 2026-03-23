@@ -97,21 +97,22 @@ contains
         t_lev(i,k) = pt_lev(i,k) * pk_lev(i,k)
       end do
 
+      ! FIXME: Check if we need this?
       ! Update geopotential height thickness.
-      do k = nlev, 1, -1
-        z_lev(i,k) = z_lev(i,k+1) + rd * t(i,k) * (lnp_lev(i,k+1) - lnp_lev(i,k)) / g
-      end do
-      do k = 1, nlev
-        z(i,k) = 0.5_r8 * (z_lev(i,k) + z_lev(i,k+1))
-        dz(i,k) = z_lev(i,k) - z_lev(i,k+1)
-      end do
-      k = 1
-      dz_lev(i,k) = z_lev(i,k) - z(i,k)
-      k = nlev + 1
-      dz_lev(i,k) = z(i,k-1) - z_lev(i,k)
-      do k = 2, nlev
-        dz_lev(i,k) = z(i,k-1) - z(i,k)
-      end do
+      ! do k = nlev, 1, -1
+      !   z_lev(i,k) = z_lev(i,k+1) + rd * t(i,k) * (lnp_lev(i,k+1) - lnp_lev(i,k)) / g
+      ! end do
+      ! do k = 1, nlev
+      !   z(i,k) = 0.5_r8 * (z_lev(i,k) + z_lev(i,k+1))
+      !   dz(i,k) = z_lev(i,k) - z_lev(i,k+1)
+      ! end do
+      ! k = 1
+      ! dz_lev(i,k) = z_lev(i,k) - z(i,k)
+      ! k = nlev + 1
+      ! dz_lev(i,k) = z(i,k-1) - z_lev(i,k)
+      ! do k = 2, nlev
+      !   dz_lev(i,k) = z(i,k-1) - z(i,k)
+      ! end do
     end do
     end associate
 

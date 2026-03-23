@@ -200,7 +200,7 @@ contains
       allocate(col(mesh%ncol))
       call latlon_interp_bilinear_column(lon, lat, dat, mesh%lon, mesh%lat, col)
       do i = 1, mesh%ncol
-        state%npcflag(i) = col(i) > 0.5_r8
+        state%npcflag(i) = col(i) > 0
       end do
       deallocate(lon, lat, dat, col)
 
@@ -294,8 +294,6 @@ contains
   subroutine gomars_v1_d2p()
 
     integer iblk, i, k
-
-    ! Calculate ts.
 
     do iblk = 1, size(objects)
       associate (mesh => objects(iblk)%mesh, state => objects(iblk)%state)
