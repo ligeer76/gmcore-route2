@@ -118,8 +118,10 @@ contains
         end do
 
         ! Initialize some parameters.
-        state%h2osub_sfc(i) = 0
-        state%h2oice_sfc(i) = state%qsfc(i,iMa_vap)
+        if (iMa_vap > 0) then
+          state%h2osub_sfc(i) = 0
+          state%h2oice_sfc(i) = state%qsfc(i,iMa_vap)
+        end if
       end do
       end associate
     end do
@@ -139,7 +141,7 @@ contains
     logical done
     real(r8) tsat, emg15, emgout, downir, astar
     real(r8) tl, th, fl, fh, f, df, dx_old, dx, tmp
-    real(r8) fcdn, tgp, qflx, qsat
+    real(r8) fcdn, tgp, qflx, qsat, qbot
     real(r8) flux(nsoil+1), a(nsoil), b(nsoil), c(nsoil), d(nsoil)
 
     associate (mesh         => state%mesh        , &
@@ -174,8 +176,8 @@ contains
       als(i) = alsp(i)
       if (co2ice_sfc(i) > 0) then
         als(i) = merge(alices, alicen, lat(i) < 0)
-      else if (albfeed .and. qsfc(i,iMa_vap) > icethresh_kgm2 .and. .not. npcflag(i)) then
-        als(i) = icealb
+      else if (albfeed .and. iMa_vap > 0 .and. .not. npcflag(i)) then
+        if (qsfc(i,iMa_vap) > icethresh_kgm2) als(i) = icealb
       end if
       tsat = dewpoint_temperature_mars(ps(i))
       ! ------------------------------------------------------------------------
@@ -190,10 +192,15 @@ contains
         downir  = emg15 * irflx_sfc_dn(i)
         done = .false.
         astar = (1 - als(i)) * vsflx_sfc_dn(i)
+        if (iMa_vap > 0) then
+          qbot = q(i,nlev,iMa_vap)
+        else
+          qbot = 0
+        end if
         call funcd(astar, downir, rhouch(i), scond(i,1), stemp(i,1), ps(i), t1, &
-                   t(i,nlev), q(i,nlev,iMa_vap), h2oice_sfc(i), npcflag(i), fl, df)
+                   t(i,nlev), qbot, h2oice_sfc(i), npcflag(i), fl, df)
         call funcd(astar, downir, rhouch(i), scond(i,1), stemp(i,1), ps(i), t2, &
-                   t(i,nlev), q(i,nlev,iMa_vap), h2oice_sfc(i), npcflag(i), fh, df)
+                   t(i,nlev), qbot, h2oice_sfc(i), npcflag(i), fh, df)
         if (fl == 0) then
           tg = t1
           done = .true.
@@ -212,7 +219,7 @@ contains
           dx_old = abs(t2 - t1)
           dx = dx_old
           call funcd(astar, downir, rhouch(i), scond(i,1), stemp(i,1), ps(i), tg(i), &
-                     t(i,nlev), q(i,nlev,iMa_vap), h2oice_sfc(i), npcflag(i), f, df)
+                     t(i,nlev), qbot, h2oice_sfc(i), npcflag(i), f, df)
           do iter = 1, max_iter
             if (((tg(i) - th) * df - f) * ((tg(i) - tl) * df - f) >= 0 .or. abs(2 * f) > abs(dx_old * df)) then
               dx_old = dx
@@ -237,7 +244,7 @@ contains
               exit
             end if
             call funcd(astar, downir, rhouch(i), scond(i,1), stemp(i,1), ps(i), tg(i), &
-                       t(i,nlev), q(i,nlev,iMa_vap), h2oice_sfc(i), npcflag(i), f, df)
+                       t(i,nlev), qbot, h2oice_sfc(i), npcflag(i), f, df)
             if (f < 0) then
               tl = tg(i)
             else
@@ -246,26 +253,31 @@ contains
           end do
         end if
         if (done) then
-          qflx = 0
-          if (h2oice_sfc(i) > 0 .and. .not. npcflag(i)) then
-            qsat = water_vapor_saturation_mixing_ratio_mars(tg(i), ps(i))
-            qflx = -rhouch(i) * (q(i,nlev,iMa_vap) - qsat) / cpd
-            if (qflx * dt >= h2oice_sfc(i)) then
-              qflx = h2oice_sfc(i) / dt
-              h2oice_sfc(i) = 0
-            else
+          if (iMa_vap > 0) then
+            qflx = 0
+            if (h2oice_sfc(i) > 0 .and. .not. npcflag(i)) then
+              qsat = water_vapor_saturation_mixing_ratio_mars(tg(i), ps(i))
+              qflx = -rhouch(i) * (q(i,nlev,iMa_vap) - qsat) / cpd
+              if (qflx * dt >= h2oice_sfc(i)) then
+                qflx = h2oice_sfc(i) / dt
+                h2oice_sfc(i) = 0
+              else
+                h2oice_sfc(i) = h2oice_sfc(i) - qflx * dt
+              end if
+            else if (npcflag(i)) then
+              qsat = water_vapor_saturation_mixing_ratio_mars(tg(i), ps(i))
+              qflx = -rhouch(i) * (q(i,nlev,iMa_vap) - qsat) / cpd
               h2oice_sfc(i) = h2oice_sfc(i) - qflx * dt
             end if
-          else if (npcflag(i)) then
-            qsat = water_vapor_saturation_mixing_ratio_mars(tg(i), ps(i))
-            qflx = -rhouch(i) * (q(i,nlev,iMa_vap) - qsat) / cpd
-            h2oice_sfc(i) = h2oice_sfc(i) - qflx * dt
           end if
         else
           call log_error('Subroutine newtg did not converge!', __FILE__, __LINE__)
         end if
-        ! NOTE: qflx > 0 is sublimation, qflx < 0 is condensation.
-        h2osub_sfc(i) = h2osub_sfc(i) + qflx * dt
+
+        if (iMa_vap > 0) then
+          ! NOTE: qflx > 0 is sublimation, qflx < 0 is condensation.
+          h2osub_sfc(i) = h2osub_sfc(i) + qflx * dt
+        end if
 
         if (tg(i) < tsat) then
           tg(i)  = tsat
@@ -292,21 +304,23 @@ contains
       else
         tg(i) = tsat
 
-        ! Only modify if we have water condensation.
-        qsat = water_vapor_saturation_mixing_ratio_mars(tg(i), ps(i))
-        ! See Eq. (1) in Haberle et al. (2019), which used a bulk transfer approach,
-        ! but note rhouch contains cpd, so here divides cpd.
-        qflx = -rhouch(i) * (q(i,nlev,iMa_vap) - qsat) / cpd
-        if (qflx < 0) then
-          h2oice_sfc(i) = h2oice_sfc(i) - qflx * dt
-          h2osub_sfc(i) = h2osub_sfc(i) + qflx * dt
-        end if
+        if (iMa_vap > 0) then
+          ! Only modify if we have water condensation.
+          qsat = water_vapor_saturation_mixing_ratio_mars(tg(i), ps(i))
+          ! See Eq. (1) in Haberle et al. (2019), which used a bulk transfer approach,
+          ! but note rhouch contains cpd, so here divides cpd.
+          qflx = -rhouch(i) * (q(i,nlev,iMa_vap) - qsat) / cpd
+          if (qflx < 0) then
+            h2oice_sfc(i) = h2oice_sfc(i) - qflx * dt
+            h2osub_sfc(i) = h2osub_sfc(i) + qflx * dt
+          end if
 
-        ! FIXME: 这个检查有必要吗？
-        ! if (.not. npcflag(i) .and. h2osub_sfc(i) > qsfc(i,iMa_vap)) then
-        !   call log_error('Excessive water sublimation on the ground!', __FILE__, __LINE__)
-        !   h2osub_sfc(i) = qsfc(i,iMa_vap)
-        ! end if
+          ! FIXME: 这个检查有必要吗？
+          ! if (.not. npcflag(i) .and. h2osub_sfc(i) > qsfc(i,iMa_vap)) then
+          !   call log_error('Excessive water sublimation on the ground!', __FILE__, __LINE__)
+          !   h2osub_sfc(i) = qsfc(i,iMa_vap)
+          ! end if
+        end if
 
         if (lat(i) < 0) then
           emg15  = eg15co2s

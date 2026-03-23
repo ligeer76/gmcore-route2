@@ -387,15 +387,17 @@ contains
     end do
     tm_dst = physics_sum(tm_dst)
     tm_h2o = 0
-    do k = 1, mesh%nlev
-      do i = 1, mesh%ncol
-        tm_h2o = tm_h2o + mesh%area(i) * q(i,k,iMa_vap) * dp(i,k) / g
+    if (iMa_vap > 0) then
+      do k = 1, mesh%nlev
+        do i = 1, mesh%ncol
+          tm_h2o = tm_h2o + mesh%area(i) * q(i,k,iMa_vap) * dp(i,k) / g
+        end do
       end do
-    end do
-    do i = 1, mesh%ncol
-      tm_h2o = tm_h2o + mesh%area(i) * qsfc(i,iMa_vap)
-    end do
-    tm_h2o = physics_sum(tm_h2o)
+      do i = 1, mesh%ncol
+        tm_h2o = tm_h2o + mesh%area(i) * qsfc(i,iMa_vap)
+      end do
+      tm_h2o = physics_sum(tm_h2o)
+    end if
     ! --------------------------------------------------------------------------
     ! T15
     call diag_t15(state)

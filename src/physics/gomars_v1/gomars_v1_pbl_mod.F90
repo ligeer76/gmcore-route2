@@ -164,8 +164,10 @@ contains
       ! Reduce the sublimation flux by a coefficient. It is a tunable parameter to
       ! avoid the formation of low-lying clouds in summer above the north permanent cap.
       ! FIXME: 难道不考虑地表可用水量？
-      qsat = water_vapor_saturation_mixing_ratio_mars(tg(i), ps(i))
-      coef = merge(0.0_r8, 0.0_r8, qsat > q(i,nlev,iMa_vap))
+      if (iMa_vap > 0) then
+        qsat = water_vapor_saturation_mixing_ratio_mars(tg(i), ps(i))
+        coef = merge(0.0_r8, 0.0_r8, qsat > q(i,nlev,iMa_vap))
+      end if
       ! ------------------------------------------------------------------------
       ! Solve the implicit diffusion equations.
       ! Momentum
@@ -189,13 +191,15 @@ contains
       call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
       pt(i,:)   = var / rho(i,:)
       ! Water vapor
-      kdf       = kh(i,:)
-      bnd       = dt / dz(i,nlev) * cdh(i) * ustar(i) * coef
-      rhs       = 0
-      var       = rho(i,:) * q(i,:,iMa_vap)
-      rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * rho(i,nlev) * cdh(i) * ustar(i) * qsat * coef
-      call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      q(i,:,iMa_vap) = var / rho(i,:)
+      if (iMa_vap > 0) then
+        kdf       = kh(i,:)
+        bnd       = dt / dz(i,nlev) * cdh(i) * ustar(i) * coef
+        rhs       = 0
+        var       = rho(i,:) * q(i,:,iMa_vap)
+        rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * rho(i,nlev) * cdh(i) * ustar(i) * qsat * coef
+        call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+        q(i,:,iMa_vap) = var / rho(i,:)
+      end if
       ! ------------------------------------------------------------------------
       ! Update water ice budget on the surface.
       ! qsfc(i,iMa_vap) = qsfc(i,iMa_vap) - h2osub_sfc(i)

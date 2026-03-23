@@ -479,8 +479,8 @@ contains
       als(i) = alsp(i)
       if (co2ice_sfc(i) > 0) then
         als(i) = merge(alices, alicen, lat(i) < 0)
-      else if (albfeed .and. qsfc(i,iMa_vap) > icethresh_kgm2 .and. .not. npcflag(i)) then
-        als(i) = icealb
+      else if (albfeed .and. iMa_vap > 0 .and. .not. npcflag(i)) then
+        if (qsfc(i,iMa_vap) > icethresh_kgm2) als(i) = icealb
       end if
       ! ------------------------------------------------------------------------
       ! Fill the radiation variables.
