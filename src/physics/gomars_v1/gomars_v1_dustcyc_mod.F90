@@ -71,16 +71,16 @@ contains
           madd = dstflx(i) / dp(i,nlev) * g
           nadd = madd / mp
           ! Find index of PBL top.
-          ! do k = nlev, 1, -1
-          !   if (p(i,k) >= pcon(i)) then
-          !     q(i,k,iMa_dst) = q(i,k,iMa_dst) + madd
-          !     q(i,k,iNb_dst) = q(i,k,iNb_dst) + nadd
-          !   else
-          !     exit
-          !   end if
-          ! end do
-          q(i,nlev,iMa_dst) = q(i,nlev,iMa_dst) + madd
-          q(i,nlev,iNb_dst) = q(i,nlev,iNb_dst) + nadd
+          do k = nlev, 1, -1
+            if (p(i,k) >= pcon(i)) then
+              q(i,k,iMa_dst) = q(i,k,iMa_dst) + madd
+              q(i,k,iNb_dst) = q(i,k,iNb_dst) + nadd
+            else
+              exit
+            end if
+          end do
+          ! q(i,nlev,iMa_dst) = q(i,nlev,iMa_dst) + madd
+          ! q(i,nlev,iNb_dst) = q(i,nlev,iNb_dst) + nadd
           qsfc(i,iMa_dst) = qsfc(i,iMa_dst) - dstflx(i)
         end if
       end if
