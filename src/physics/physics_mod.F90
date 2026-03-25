@@ -39,6 +39,7 @@ module physics_mod
   public physics_update_after_dynamics
   public physics_update_after_rk_substep
   public physics_update_after_physics
+  public physics_add_tend_in_rk_substep
   public physics_final
   public physics_add_output
   public physics_output
@@ -223,6 +224,36 @@ contains
 
   end subroutine physics_update_uv
 
+  subroutine physics_add_tend_uv(block, dtend)
+
+    type(block_type), intent(inout) :: block
+    type(dtend_type), intent(inout) :: dtend
+
+    integer i, j, k
+
+    associate (mesh      => block%mesh         , &
+               dudt_phys => block%aux%dudt_phys, & ! in
+               dvdt_phys => block%aux%dvdt_phys)   ! in
+    call wait_halo(dudt_phys)
+    do k = mesh%full_kds, mesh%full_kde
+      do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
+        do i = mesh%half_ids, mesh%half_ide
+          dtend%dudt%d(i,j,k) = dtend%dudt%d(i,j,k) + 0.5_r8 * (dudt_phys%d(i,j,k) + dudt_phys%d(i+1,j,k))
+        end do
+      end do
+    end do
+    call wait_halo(dvdt_phys)
+    do k = mesh%full_kds, mesh%full_kde
+      do j = mesh%half_jds, mesh%half_jde
+        do i = mesh%full_ids, mesh%full_ide
+          dtend%dvdt%d(i,j,k) = dtend%dvdt%d(i,j,k) + 0.5_r8 * (dvdt_phys%d(i,j,k) + dvdt_phys%d(i,j+1,k))
+        end do
+      end do
+    end do
+    end associate
+
+  end subroutine physics_add_tend_uv
+
   subroutine physics_update_mgs(block, dstate, dt)
 
     type(block_type), intent(inout) :: block
@@ -277,6 +308,28 @@ contains
     end associate
 
   end subroutine physics_update_pt
+
+  subroutine physics_add_tend_pt(block, dtend)
+
+    type(block_type), intent(in) :: block
+    type(dtend_type), intent(inout) :: dtend
+
+    integer i, j, k
+
+    associate (mesh       => block%mesh          , &
+               dptdt_phys => block%aux%dptdt_phys)   ! in
+    if (block%aux%updated_pt) then
+      do k = mesh%full_kds, mesh%full_kde
+        do j = mesh%full_jds, mesh%full_jde
+          do i = mesh%full_ids, mesh%full_ide
+            dtend%dptdt%d(i,j,k) = dtend%dptdt%d(i,j,k) + dptdt_phys%d(i,j,k)
+          end do
+        end do
+      end do
+    end if
+    end associate
+
+  end subroutine physics_add_tend_pt
 
   subroutine physics_update_q(block, dstate, dt)
 
@@ -345,6 +398,25 @@ contains
     call perf_stop('physics_update_after_dynamics')
 
   end subroutine physics_update_after_dynamics
+
+  subroutine physics_add_tend_in_rk_substep(block, dtend, pass)
+
+    type(block_type), intent(inout) :: block
+    type(dtend_type), intent(inout) :: dtend
+    integer, intent(in) :: pass
+
+    call perf_start('physics_add_tend_in_rk_substep')
+
+    select case (pass)
+    case (forward_pass)
+      call physics_add_tend_pt(block, dtend)
+    case (backward_pass)
+      call physics_add_tend_uv(block, dtend)
+    end select
+
+    call perf_stop('physics_add_tend_in_rk_substep')
+
+  end subroutine physics_add_tend_in_rk_substep
 
   subroutine physics_update_after_rk_substep(block, dstate, dt, pass)
 
