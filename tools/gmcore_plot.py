@@ -7,7 +7,8 @@ import matplotlib.pyplot as plt
 from matplotlib.gridspec import GridSpec
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from mpl_toolkits.axes_grid1 import make_axes_locatable
-import matplotlib.ticker as ticker
+import matplotlib.colors as mcolors
+import matplotlib.ticker as mticker
 import matplotlib.dates as mdates
 import matplotlib.path as mpath
 import cartopy.crs as ccrs
@@ -15,9 +16,13 @@ import cartopy.util as cutil
 from metpy.interpolate import interpolate_1d
 from metpy.units import units
 import metpy.calc as calc
-from scipy.interpolate import CubicSpline
 import pint
 import os
+import warnings
+warnings.filterwarnings('ignore', message='Interpolation point out of data bounds encountered')
+
+parser = argparse.ArgumentParser()
+parser.add_argument('-i', '--input', help='Input model data', required=True)
 
 g = 9.80616 * units.m / units.s ** 2
 rd = 287.0 * units.J / units.kg / units.K
@@ -29,7 +34,7 @@ def addfile(path, **kwargs):
 		f = xr.open_dataset(path, **kwargs)
 	except Exception as e:
 		if 'unable to decode time unit' in str(e):
-			f = addfile(path, decode_times=False, **kwargs)
+			f = xr.open_dataset(path, decode_times=False, **kwargs)
 		else:
 			raise
 	return f
@@ -77,6 +82,7 @@ def plot_contour_lon(ax, var,
 	font_size=8,
 	use_scientific=False,
 	with_contour=False,
+	with_contour_label=False,
 	linewidth=0.5,
 	cbar_orient='vertical'):
 	if left_string is not None:
@@ -108,21 +114,34 @@ def plot_contour_lon(ax, var,
 		ax.set_ylabel(f'{lev.long_name} ({lev.units})', fontsize=font_size)
 	if levels is not None and norm is None:
 		im = ax.contourf(lon, lev, var, cmap=cmap, levels=levels, extend='both')
-		if with_contour:
+		if with_contour or with_contour_label:
 			if contour_levels is not None:
-				ax.contour(lon, lev, var, levels=contour_levels, linewidths=linewidth, colors='k')
+				im2 = ax.contour(lon, lev, var, levels=contour_levels, linewidths=linewidth, colors='k')
 			else:
-				ax.contour(lon, lev, var, levels=levels, linewidths=linewidth, colors='k')
+				im2 = ax.contour(lon, lev, var, levels=levels, linewidths=linewidth, colors='k')
+			if with_contour_label:
+				if contour_levels is not None:
+					ax.clabel(im2, contour_levels)
+				else:
+					ax.clabel(im2, levels)
 	elif levels is None and norm is not None:
 		im = ax.contourf(lon, lev, var, cmap=cmap, norm=norm, levels=norm.boundaries, extend='both')
-		if with_contour:
+		if with_contour or with_contour_label:
 			if contour_levels is not None:
-				ax.contour(lon, lev, var, norm=norm, levels=contour_levels, linewidths=linewidth, colors='k')
+				im2 = ax.contour(lon, lev, var, norm=norm, levels=contour_levels, linewidths=linewidth, colors='k')
 			else:
-				ax.contour(lon, lev, var, norm=norm, levels=norm.boundaries, linewidths=linewidth, colors='k')
+				im2 = ax.contour(lon, lev, var, norm=norm, levels=norm.boundaries, linewidths=linewidth, colors='k')
+			if with_contour_label:
+				if contour_levels is not None:
+					ax.clabel(im2, levels=contour_levels)
+				else:
+					ax.clabel(im2, levels=norm.boundaries)
 	else:
 		im = ax.contourf(lon, lev, var, cmap=cmap, extend='both')
-		if with_contour: ax.contour(lon, lev, var, levels=levels, linewidths=linewidth, colors='k')
+		if with_contour or with_contour_label:
+			im2 = ax.contour(lon, lev, var, levels=levels, linewidths=linewidth, colors='k')
+			if with_contour_label:
+				ax.clabel(im2, levels)
 	if invert_yaxis: ax.invert_yaxis()
 	if with_grid:
 		ax.grid(True)
@@ -142,7 +161,7 @@ def plot_contour_lon(ax, var,
 			cbar = plt.colorbar(im, cax=cax, orientation=cbar_orient, boundaries=norm.boundaries[1::2], ticks=norm.boundaries[1::2])
 	else:
 		cbar = plt.colorbar(im, cax=cax, orientation=cbar_orient)
-	formatter = ticker.ScalarFormatter(useMathText=True)
+	formatter = mticker.ScalarFormatter(useMathText=True)
 	if use_scientific:
 		formatter.set_scientific(True)
 		formatter.set_powerlimits((0, 0))
@@ -151,6 +170,7 @@ def plot_contour_lon(ax, var,
 	cbar.update_ticks()
 
 def plot_contour_lat(ax, var,
+	dims=['lat', 'lev'],
 	cmap=None,
 	norm=None,
 	levels=None,
@@ -163,6 +183,7 @@ def plot_contour_lat(ax, var,
 	font_size=8,
 	use_scientific=False,
 	with_contour=False,
+	with_contour_label=False,
 	linewidth=0.5,
 	cbar_orient='vertical'):
 	if left_string is not None:
@@ -172,33 +193,52 @@ def plot_contour_lat(ax, var,
 	else:
 		ax.set_title('')
 	ax.title.set_fontsize(font_size)
-	if 'lat' in var.dims:
-		lat = var.lat.copy()
-	elif 'ilat' in var.dims:
-		lat = var.ilat.copy()
+
+	if dims[0] == 'lat':
+		if 'lat' in var.dims:
+			x = var.lat.copy()
+		elif 'ilat' in var.dims:
+			x = var.ilat.copy()
+		else:
+			print(f'[Error]: Variable {var.name} has no lat or ilat dimension!')
+			exit(1)
+	elif dims[0] in var.dims:
+		x = var[dims[0]].copy()
 	else:
-		print(f'[Error]: Variable {var.name} has no lat or ilat dimension!')
+		print(f'[Error]: Variable {var.name} has no {dims[0]} dimension!')
 		exit(1)
-	if 'lev' in var.dims:
-		lev = var.lev.copy()
-	elif 'ilev' in var.dims:
-		lev = var.ilev.copy()
-	elif 'z' in var.dims:
-		lev = var.z.copy()
-	elif 'p' in var.dims:
-		lev = var.p.copy()
+	if dims[1] == 'lev':
+		if 'lev' in var.dims:
+			y = var.lev.copy()
+		elif 'ilev' in var.dims:
+			y = var.ilev.copy()
+		elif 'z' in var.dims:
+			y = var.z.copy()
+		elif 'p' in var.dims:
+			y = var.p.copy()
+		else:
+			print(f'[Error]: Variable {var.name} has no lev, ilev, z or p dimension!')
+			exit(1)
+	elif dims[1] in var.dims:
+		y = var[dims[1]].copy()
 	else:
-		print(f'[Error]: Variable {var.name} has no lev dimension!')
+		print(f'[Error]: Variable {var.name} has no {dims[1]} dimension!')
 		exit(1)
 	if levels is not None and norm is None:
-		im = ax.contourf(lat, lev, var, cmap=cmap, levels=levels, extend='both')
-		if with_contour: ax.contour(lat, lev, var, levels=levels, linewidths=linewidth, colors='k')
+		im = ax.contourf(x, y, var, cmap=cmap, levels=levels, extend='both')
+		if with_contour or with_contour_label:
+			im2 = ax.contour(x, y, var, levels=levels, linewidths=linewidth, colors='k')
+			if with_contour_label: ax.clabel(im2, levels)
 	elif levels is None and norm is not None:
-		im = ax.contourf(lat, lev, var, cmap=cmap, norm=norm, levels=norm.boundaries, extend='both')
-		if with_contour: ax.contour(lat, lev, var, norm=norm, levels=norm.boundaries, linewidths=linewidth, colors='k')
+		im = ax.contourf(x, y, var, cmap=cmap, norm=norm, levels=norm.boundaries, extend='both')
+		if with_contour or with_contour_label:
+			im2 = ax.contour(x, y, var, norm=norm, levels=norm.boundaries, linewidths=linewidth, colors='k')
+			if with_contour_label: ax.clabel(im2, norm.boundaries)
 	else:
-		im = ax.contourf(lat, lev, var, cmap=cmap, extend='both')
-		if with_contour: ax.contour(lat, lev, var, levels=levels, linewidths=linewidth, colors='k')
+		im = ax.contourf(x, y, var, cmap=cmap, extend='both')
+		if with_contour or with_contour_label:
+			im2 = ax.contour(x, y, var, levels=levels, linewidths=linewidth, colors='k')
+			if with_contour_label: ax.clabel(im2, levels)
 	if invert_yaxis: ax.invert_yaxis()
 	if log_yaxis: ax.set_yscale('log')
 	if with_grid:
@@ -219,7 +259,11 @@ def plot_contour_lat(ax, var,
 			cbar = plt.colorbar(im, cax=cax, orientation=cbar_orient, boundaries=norm.boundaries[1::2], ticks=norm.boundaries[1::2])
 	else:
 		cbar = plt.colorbar(im, cax=cax, orientation=cbar_orient)
-	formatter = ticker.ScalarFormatter(useMathText=True)
+	if dims[0] in ('lat', 'ilat'):
+		ax.xaxis.set_major_formatter(mticker.FuncFormatter(lat_formatter))
+	elif dims[1] in ('lat', 'ilat'):
+		ax.yaxis.set_major_formatter(mticker.FuncFormatter(lat_formatter))
+	formatter = mticker.ScalarFormatter(useMathText=True)
 	if use_scientific:
 		formatter.set_scientific(True)
 		formatter.set_powerlimits((0, 0))
@@ -232,6 +276,7 @@ def plot_contour_map(ax, var,
 	lat=None,
 	cmap=None,
 	levels=None,
+	norm=None,
 	left_string=None,
 	right_string=None,
 	with_grid=True,
@@ -239,7 +284,8 @@ def plot_contour_map(ax, var,
 	add_cyclic_point=True,
 	use_scientific=False,
 	show_lat_labels=True,
-	with_contour=True,
+	with_contour=False,
+	with_contour_label=False,
 	contour_levels=None,
 	ticks=None,
 	linewidth=0.5,
@@ -274,12 +320,17 @@ def plot_contour_map(ax, var,
 	if isinstance(ax.projection, ccrs.NorthPolarStereo) or isinstance(ax.projection, ccrs.SouthPolarStereo):
 		transform_first = False
 	lon2d, lat2d = np.meshgrid(lon, lat) # Needs 2D coordinates for transform_first=True.
-	im = ax.contourf(lon2d, lat2d, var, transform=ccrs.PlateCarree(), cmap=cmap, levels=levels, extend='both', transform_first=transform_first)
-	if with_contour:
+	im = ax.contourf(lon2d, lat2d, var, transform=ccrs.PlateCarree(), cmap=cmap, levels=levels, norm=norm, extend='both', transform_first=transform_first)
+	if with_contour or with_contour_label:
 		if contour_levels is None:
-			ax.contour(lon2d, lat2d, var, transform=ccrs.PlateCarree(), levels=levels, linewidths=linewidth, colors='k', transform_first=transform_first)
+			im2 = ax.contour(lon2d, lat2d, var, transform=ccrs.PlateCarree(), levels=levels, linewidths=linewidth, colors='k', transform_first=transform_first)
 		else:
-			ax.contour(lon2d, lat2d, var, transform=ccrs.PlateCarree(), levels=contour_levels, linewidths=linewidth, colors='k', transform_first=transform_first)
+			im2 = ax.contour(lon2d, lat2d, var, transform=ccrs.PlateCarree(), levels=contour_levels, linewidths=linewidth, colors='k', transform_first=transform_first)
+		if with_contour_label:
+			if contour_levels is None:
+				ax.clabel(im2, levels)
+			else:
+				ax.clabel(im2, contour_levels)
 	if with_grid:
 		gl = ax.gridlines(crs=ccrs.PlateCarree(), draw_labels=True, color='gray', alpha=0.5, linestyle='--')
 		gl.top_labels = False
@@ -294,7 +345,7 @@ def plot_contour_map(ax, var,
 			cbar = plt.colorbar(im, cax=cax, orientation=cbar_orient, ticks=ticks)
 		else:
 			cbar = plt.colorbar(im, cax=cax, orientation=cbar_orient)
-		formatter = ticker.ScalarFormatter(useMathText=True)
+		formatter = mticker.ScalarFormatter(useMathText=True)
 		if use_scientific:
 			formatter.set_scientific(True)
 			formatter.set_powerlimits((0, 0))
@@ -337,7 +388,7 @@ def window_closed(event):
 	exit(0)
 
 last_update_time = None
-def update_plot(data_path, fig, plot_func):
+def update_plot(data_path, fig, plot_func, output=None):
 	global last_update_time
 	modified_time = os.path.getmtime(data_path)
 	if last_update_time != None:
@@ -357,13 +408,57 @@ def update_plot(data_path, fig, plot_func):
 	plot_func(data_path, fig)
 
 	plt.tight_layout()
-	plt.draw()
+	if output is not None:
+		plt.savefig(output, dpi=300)
+	else:
+		plt.draw()
 
-def loop_plot(data_path, fig, plot_func, update_seconds=10):
+def loop_plot(data_path, fig, plot_func, update_seconds=10, output=None):
 	fig.canvas.mpl_connect('close_event', window_closed)
 	while True:
 		try:
-			update_plot(data_path, fig, plot_func)
+			update_plot(data_path, fig, plot_func, output)
 		except:
 			pass
 		plt.pause(update_seconds)
+
+def set_mars_ls_axis(ax, time_array, ls_array, target_ls=None):
+	ls_cont = np.unwrap(ls_array, period=360)
+
+	if target_ls is None:
+		target_ls = [0, 90, 180, 270, 360]
+
+	target_ls_points = []
+	base_ls = np.floor(ls_cont[0] / 360) * 360
+	for t in target_ls:
+		actual_t = t + base_ls
+		if actual_t < ls_cont[0] - 1e-5:
+			actual_t += 360
+		if actual_t <= ls_cont[-1] + 1e-5:
+			target_ls_points.append(actual_t)
+
+	xticks = np.interp(target_ls_points, ls_cont, time_array)
+
+	labels = []
+	for val in target_ls_points:
+		orig_val = int(round(val))
+		display_val = orig_val % 360
+
+		if display_val == 0 and orig_val > 0:
+			labels.append("360°")
+		else:
+			labels.append(str(display_val) + '°')
+
+	ax.set_xticks(xticks)
+	ax.set_xticklabels(labels)
+	ax.set_xlim(time_array.min(), time_array.max())
+	ax.set_xlabel('Solar Longitude ($L_s$)')
+
+def lat_formatter(x, pos):
+	if x > 0:
+		return f'{int(x)}°N'
+	elif x < 0:
+		return f'{int(abs(x))}°S'
+	else:
+		return '0°'
+
