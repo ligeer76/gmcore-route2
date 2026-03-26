@@ -405,6 +405,8 @@ contains
     type(dtend_type), intent(inout) :: dtend
     integer, intent(in) :: pass
 
+    if (physics_suite == 'N/A') return
+
     call perf_start('physics_add_tend_in_rk_substep')
 
     select case (pass)
