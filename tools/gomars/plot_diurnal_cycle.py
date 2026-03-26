@@ -4,12 +4,19 @@ import sys
 sys.path.append('../../tools')
 from gmcore_plot import *
 
-f = addfile('mars.5deg.h0.nc')
+parser.add_argument('--my', type=int, required=True)
+args = parser.parse_args()
+
+f = addfile(args.input)
+
+print('[Notice]: Masking dataset ...')
+valid_times = f.time[(f.MY == args.my)]
+f = f.sel(time=valid_times)
 
 lon = 327
 lat = 19
 
-mask = (f.MY == 1) & (f.Ls >= 179) & (f.Ls <= 181)
+mask = (f.Ls >= 179) & (f.Ls <= 181)
 f = f.where(mask, drop=True).interp(lon=lon, lat=lat, method='nearest')
 
 fig = plt.figure(figsize=(10, 8))

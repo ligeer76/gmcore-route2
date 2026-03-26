@@ -1582,8 +1582,8 @@ contains
         long_name       ='Physics tendency of ps'                            , &
         units           ='Pa s-1'                                            , &
         loc             ='cell'                                              , &
-        mesh            =mesh                                                , &
-        halo            =halo                                                , &
+        mesh            =filter_mesh                                         , &
+        halo            =filter_halo                                         , &
         output          ='h1'                                                , &
         restart         =.true.                                              , &
         field           =this%dpsdt_phys                                     )

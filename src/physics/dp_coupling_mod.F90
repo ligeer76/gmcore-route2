@@ -228,6 +228,7 @@ contains
             icol = icol + 1
           end do
         end do
+        call filter_run(block%big_filter, dpsdt)
         if (ptend_pole_avg) call pole_avg(dpsdt)
       end if
       ! ------------------------------------------------------------------------
