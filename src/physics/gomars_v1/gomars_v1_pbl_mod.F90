@@ -93,6 +93,9 @@ contains
                rhouch     => state%rhouch    , & ! out
                qsfc       => state%qsfc      )   ! inout
     do i = 1, mesh%ncol
+      ! TEST: Use constant mass weight.
+      rho(i,:) = ps(i) - ptrop
+      ! ------------------------------------------------------------------------
       h     = z    (i,:) - zs(i)
       h_lev = z_lev(i,:) - zs(i)
       ! ------------------------------------------------------------------------
