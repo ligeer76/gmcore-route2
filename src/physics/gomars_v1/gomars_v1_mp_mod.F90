@@ -438,7 +438,6 @@ contains
         bs(k) = -ft(k)
         ds(k) = -fs(k+1)
       end do
-      solve_implicit = .true.
       if (solve_implicit) then
         do k = 1, nlev
           as(k) = ft(k)

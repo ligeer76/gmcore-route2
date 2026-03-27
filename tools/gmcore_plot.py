@@ -43,6 +43,9 @@ def parse_datetime(x):
 	res = datetime.fromtimestamp(x.values.tolist() / 1e9, timezone.utc)
 	return res
 
+def wgt_mean(wgt, x):
+	return x.weighted(wgt).mean(dim=['lat', 'lon'])
+
 def vinterp_z(zi, var, zo, axis=0):
 	res = interpolate_1d(zo, zi, var, axis=axis)
 	dims = tuple('z' if x == 'lev' or x == 'ilev' else x for x in var.dims)
