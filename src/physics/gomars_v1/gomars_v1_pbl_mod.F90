@@ -102,7 +102,9 @@ contains
       ! Set surface roughness length.
       z0(i) = z00
       if (co2ice_sfc(i) > 0) z0(i) = 1.0e-4_r8
-      if (qsfc(i,iMa_vap) > 100 .or. npcflag(i)) z0(i) = 1.0e-4_r8
+      if (iMa_vap > 0) then
+        if (qsfc(i,iMa_vap) > 100 .or. npcflag(i)) z0(i) = 1.0e-4_r8
+      end if
       ! ------------------------------------------------------------------------
       ! Calculate eddy mixing coefficients.
       do k = 2, mesh%nlev ! Loop on half levels excluding top and bottom.

@@ -488,7 +488,8 @@ contains
               iu = i - ci
 #ifdef CHECK_PARALLEL
               if (iu - 2 < qx%mesh%full_ims .or. iu + 2 > qx%mesh%full_ime) then
-                call log_error('Upstream point exceeds the bounds!', __FILE__, __LINE__)
+                call log_error('Upstream point exceeds the bounds at ' &
+                  // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // '!', __FILE__, __LINE__)
               end if
 #endif
               qr = ppm3(cf, qx%d(iu-2,j,k), qx%d(iu-1,j,k), qx%d(iu,j,k), qx%d(iu+1,j,k), qx%d(iu+2,j,k))
@@ -497,7 +498,8 @@ contains
               iu = i - ci + 1
 #ifdef CHECK_PARALLEL
               if (iu - 2 < qx%mesh%full_ims .or. iu + 2 > qx%mesh%full_ime) then
-                call log_error('Upstream point exceeds the bounds!', __FILE__, __LINE__)
+                call log_error('Upstream point exceeds the bounds at ' &
+                  // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // '!', __FILE__, __LINE__)
               end if
 #endif
               qr = ppm3(cf, qx%d(iu-2,j,k), qx%d(iu-1,j,k), qx%d(iu,j,k), qx%d(iu+1,j,k), qx%d(iu+2,j,k))
@@ -516,7 +518,8 @@ contains
               ju = j - ci
 #ifdef CHECK_PARALLEL
               if (ju - 2 < qy%mesh%full_jms .or. ju + 2 > qy%mesh%full_jme) then
-                call log_error('Upstream point exceeds the bounds!', __FILE__, __LINE__)
+                call log_error('Upstream point exceeds the bounds at ' &
+                  // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // '!', __FILE__, __LINE__)
               end if
 #endif
               qr = ppm3(cf, qy%d(i,ju-2,k), qy%d(i,ju-1,k), qy%d(i,ju,k), qy%d(i,ju+1,k), qy%d(i,ju+2,k))
@@ -525,7 +528,8 @@ contains
               ju = j - ci + 1
 #ifdef CHECK_PARALLEL
               if (ju - 2 < qy%mesh%full_jms .or. ju + 2 > qy%mesh%full_jme) then
-                call log_error('Upstream point exceeds the bounds!', __FILE__, __LINE__)
+                call log_error('Upstream point exceeds the bounds at ' &
+                  // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // '!', __FILE__, __LINE__)
               end if
 #endif
               qr = ppm3(cf, qy%d(i,ju-2,k), qy%d(i,ju-1,k), qy%d(i,ju,k), qy%d(i,ju+1,k), qy%d(i,ju+2,k))
@@ -628,7 +632,8 @@ contains
               ku = k - ci - 1
 #ifdef CHECK_PARALLEL
               if (ku - 2 < q%mesh%full_kms .or. ku + 2 > q%mesh%full_kme) then
-                call log_error('Upstream point exceeds the bounds!', __FILE__, __LINE__)
+                call log_error('Upstream point exceeds the bounds at ' &
+                  // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // '!', __FILE__, __LINE__)
               end if
 #endif
               qr = ppm3(cf, q%d(i,j,ku-2), q%d(i,j,ku-1), q%d(i,j,ku), q%d(i,j,ku+1), q%d(i,j,ku+2))
@@ -637,7 +642,8 @@ contains
               ku = k - ci
 #ifdef CHECK_PARALLEL
               if (ku - 2 < q%mesh%full_kms .or. ku + 2 > q%mesh%full_kme) then
-                call log_error('Upstream point exceeds the bounds!', __FILE__, __LINE__)
+                call log_error('Upstream point exceeds the bounds at ' &
+                  // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // '!', __FILE__, __LINE__)
               end if
 #endif
               qr = ppm3(cf, q%d(i,j,ku-2), q%d(i,j,ku-1), q%d(i,j,ku), q%d(i,j,ku+1), q%d(i,j,ku+2))
@@ -658,7 +664,8 @@ contains
               ku = k - ci
 #ifdef CHECK_PARALLEL
               if (ku - 2 < q%mesh%half_kms .or. ku + 2 > q%mesh%half_kme) then
-                call log_error('Upstream point exceeds the bounds!', __FILE__, __LINE__)
+                call log_error('Upstream point exceeds the bounds at ' &
+                  // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // '!', __FILE__, __LINE__)
               end if
 #endif
               qr = ppm3(cf, q%d(i,j,ku-2), q%d(i,j,ku-1), q%d(i,j,ku), q%d(i,j,ku+1), q%d(i,j,ku+2))
@@ -667,7 +674,8 @@ contains
               ku = k - ci + 1
 #ifdef CHECK_PARALLEL
               if (ku - 2 < q%mesh%half_kms .or. ku + 2 > q%mesh%half_kme) then
-                call log_error('Upstream point exceeds the bounds!', __FILE__, __LINE__)
+                call log_error('Upstream point exceeds the bounds at ' &
+                  // to_str(i) // ',' // to_str(j) // ',' // to_str(k) // '!', __FILE__, __LINE__)
               end if
 #endif
               qr = ppm3(cf, q%d(i,j,ku-2), q%d(i,j,ku-1), q%d(i,j,ku), q%d(i,j,ku+1), q%d(i,j,ku+2))

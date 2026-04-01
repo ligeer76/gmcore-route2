@@ -13,6 +13,8 @@ import matplotlib.dates as mdates
 import matplotlib.path as mpath
 import cartopy.crs as ccrs
 import cartopy.util as cutil
+from cartopy.io.shapereader import Reader as ShapeReader
+from cartopy.feature import ShapelyFeature, COASTLINE
 from metpy.interpolate import interpolate_1d
 from metpy.units import units
 import metpy.calc as calc
@@ -44,7 +46,7 @@ def parse_datetime(x):
 	return res
 
 def wgt_mean(wgt, x):
-	return x.weighted(wgt).mean(dim=['lat', 'lon'])
+	return x.weighted(wgt).mean(dim=('lat', 'lon'))
 
 def vinterp_z(zi, var, zo, axis=0):
 	res = interpolate_1d(zo, zi, var, axis=axis)
@@ -86,6 +88,7 @@ def plot_contour_lon(ax, var,
 	use_scientific=False,
 	with_contour=False,
 	with_contour_label=False,
+	with_fill=True,
 	linewidth=0.5,
 	cbar_orient='vertical'):
 	if left_string is not None:
@@ -116,7 +119,8 @@ def plot_contour_lon(ax, var,
 	if 'long_name' in lev and 'units' in lev:
 		ax.set_ylabel(f'{lev.long_name} ({lev.units})', fontsize=font_size)
 	if levels is not None and norm is None:
-		im = ax.contourf(lon, lev, var, cmap=cmap, levels=levels, extend='both')
+		if with_fill:
+			im = ax.contourf(lon, lev, var, cmap=cmap, levels=levels, extend='both')
 		if with_contour or with_contour_label:
 			if contour_levels is not None:
 				im2 = ax.contour(lon, lev, var, levels=contour_levels, linewidths=linewidth, colors='k')
@@ -128,7 +132,8 @@ def plot_contour_lon(ax, var,
 				else:
 					ax.clabel(im2, levels)
 	elif levels is None and norm is not None:
-		im = ax.contourf(lon, lev, var, cmap=cmap, norm=norm, levels=norm.boundaries, extend='both')
+		if with_fill:
+			im = ax.contourf(lon, lev, var, cmap=cmap, norm=norm, levels=norm.boundaries, extend='both')
 		if with_contour or with_contour_label:
 			if contour_levels is not None:
 				im2 = ax.contour(lon, lev, var, norm=norm, levels=contour_levels, linewidths=linewidth, colors='k')
@@ -140,7 +145,8 @@ def plot_contour_lon(ax, var,
 				else:
 					ax.clabel(im2, levels=norm.boundaries)
 	else:
-		im = ax.contourf(lon, lev, var, cmap=cmap, extend='both')
+		if with_fill:
+			im = ax.contourf(lon, lev, var, cmap=cmap, extend='both')
 		if with_contour or with_contour_label:
 			im2 = ax.contour(lon, lev, var, levels=levels, linewidths=linewidth, colors='k')
 			if with_contour_label:
@@ -287,6 +293,7 @@ def plot_contour_map(ax, var,
 	add_cyclic_point=True,
 	use_scientific=False,
 	show_lat_labels=True,
+	with_fill=True,
 	with_contour=False,
 	with_contour_label=False,
 	contour_levels=None,
@@ -295,6 +302,8 @@ def plot_contour_map(ax, var,
 	transform_first=True,
 	with_cbar=True,
 	cbar_orient='vertical'):
+
+	if not with_fill: with_contour = True
 	if left_string is not None:
 		ax.set_title(left_string)
 	elif 'long_name' in var.attrs:
@@ -323,7 +332,8 @@ def plot_contour_map(ax, var,
 	if isinstance(ax.projection, ccrs.NorthPolarStereo) or isinstance(ax.projection, ccrs.SouthPolarStereo):
 		transform_first = False
 	lon2d, lat2d = np.meshgrid(lon, lat) # Needs 2D coordinates for transform_first=True.
-	im = ax.contourf(lon2d, lat2d, var, transform=ccrs.PlateCarree(), cmap=cmap, levels=levels, norm=norm, extend='both', transform_first=transform_first)
+	if with_fill:
+		im = ax.contourf(lon2d, lat2d, var, transform=ccrs.PlateCarree(), cmap=cmap, levels=levels, norm=norm, extend='both', transform_first=transform_first)
 	if with_contour or with_contour_label:
 		if contour_levels is None:
 			im2 = ax.contour(lon2d, lat2d, var, transform=ccrs.PlateCarree(), levels=levels, linewidths=linewidth, colors='k', transform_first=transform_first)
@@ -342,7 +352,7 @@ def plot_contour_map(ax, var,
 		gl.yformatter = ccrs.cartopy.mpl.gridliner.LATITUDE_FORMATTER
 		gl.xlabel_style = {'size': font_size}
 		gl.ylabel_style = {'size': font_size if show_lat_labels else 0}
-	if with_cbar:
+	if with_fill and with_cbar:
 		cax = make_axes_locatable(ax).append_axes('right', size='2%', pad=0.05, axes_class=plt.Axes)
 		if ticks is not None:
 			cbar = plt.colorbar(im, cax=cax, orientation=cbar_orient, ticks=ticks)
@@ -354,6 +364,7 @@ def plot_contour_map(ax, var,
 			formatter.set_powerlimits((0, 0))
 		cbar.formatter = formatter
 		cbar.ax.tick_params(labelsize=font_size)
+		cbar.ax.yaxis.get_offset_text().set_fontsize(6)
 		cbar.update_ticks()
 
 	if isinstance(ax.projection, ccrs.NorthPolarStereo):
@@ -421,7 +432,8 @@ def loop_plot(data_path, fig, plot_func, update_seconds=10, output=None):
 	while True:
 		try:
 			update_plot(data_path, fig, plot_func, output)
-		except:
+		except Exception as e:
+			# print(e)
 			pass
 		plt.pause(update_seconds)
 
