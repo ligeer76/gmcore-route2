@@ -895,7 +895,7 @@ contains
                 mc = m%d(i,j,l) ! 𝜹π/𝜹η 𝜹η = 𝜹π
                 if (dm < mc) exit
                 dm = dm - mc
-                mfz_frac%d(i,j,k) = mfz_frac%d(i,j,k) - mc / dt
+                mfz_frac%d(i,j,k) = mfz_frac%d(i,j,k) - mc * mesh%full_dlev(l) / dt
               end do
               cflz%d(i,j,k) = k - 1 - l + dm / mc
             else
@@ -903,7 +903,7 @@ contains
                 mc = m%d(i,j,l)
                 if (-dm < mc) exit
                 dm = dm + mc
-                mfz_frac%d(i,j,k) = mfz_frac%d(i,j,k) + mc / dt
+                mfz_frac%d(i,j,k) = mfz_frac%d(i,j,k) + mc * mesh%full_dlev(l) / dt
               end do
               cflz%d(i,j,k) = k - l + dm / mc
             end if
@@ -921,7 +921,7 @@ contains
                 mc = m%d(i,j,l)
                 if (dm < mc) exit
                 dm = dm - mc
-                mfz_frac%d(i,j,k) = mfz_frac%d(i,j,k) - mc / dt
+                mfz_frac%d(i,j,k) = mfz_frac%d(i,j,k) - mc * mesh%half_dlev(l) / dt
               end do
               cflz%d(i,j,k) = k - l + dm / mc
             else
@@ -929,7 +929,7 @@ contains
                 mc = m%d(i,j,l)
                 if (-dm < mc) exit
                 dm = dm + mc
-                mfz_frac%d(i,j,k) = mfz_frac%d(i,j,k) + mc / dt
+                mfz_frac%d(i,j,k) = mfz_frac%d(i,j,k) + mc * mesh%half_dlev(l) / dt
               end do
               cflz%d(i,j,k) = k + 1 - l + dm / mc
             end if
