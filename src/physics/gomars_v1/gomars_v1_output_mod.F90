@@ -82,6 +82,7 @@ contains
     if (tag == 'h0') call fiona_add_var(tag, 'tauy'        , long_name='Wind stress in y direction'                   , units='N m-2'     , dim_names=dims_2d  (1:3), dtype=dtype)
     if (tag == 'h0') call fiona_add_var(tag, 'dstflx_ddl'  , long_name='Devil dust lifting flux'                      , units='kg m-2 s-1', dim_names=dims_2d  (1:3), dtype=dtype)
     if (tag == 'h0') call fiona_add_var(tag, 'dstflx_wsl'  , long_name='Wind stress dust lifting flux'                , units='kg m-2 s-1', dim_names=dims_2d  (1:3), dtype=dtype)
+    if (tag == 'h0') call fiona_add_var(tag, 'reff_dst'    , long_name='Dust partical effective radius'               , units='m'         , dim_names=dims_3d  (1:4), dtype=dtype)
     if (tag == 'h0') call fiona_add_var(tag, 'w_sedim'     , long_name='Sedimentation vertical velocity'              , units='m s-1'     , dim_names=dims_3d  (1:4), dtype=dtype)
 
     if (tag == 'h1' .and. iMa_dst > 0) call fiona_add_var(tag, 'qflx_sfc_dn_ma_dst', long_name='Downward dust flux at the surface'            , units='kg m-2 s-1', dim_names=dims_2d(1:3), dtype=dtype)
@@ -183,6 +184,7 @@ contains
     if (tag == 'h0') call fiona_output(tag, 'tauy'        , reshape(state%tauy        , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
     if (tag == 'h0') call fiona_output(tag, 'dstflx_ddl'  , reshape(state%dstflx_ddl  , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
     if (tag == 'h0') call fiona_output(tag, 'dstflx_wsl'  , reshape(state%dstflx_wsl  , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
+    if (tag == 'h0') call fiona_output(tag, 'reff_dst'    , reshape(state%reff_dst    , mesh%cell_count_3d), start=mesh%cell_start_3d, count=mesh%cell_count_3d)
     if (tag == 'h0') call fiona_output(tag, 'w_sedim'     , reshape(state%w_sedim     , mesh%cell_count_3d), start=mesh%cell_start_3d, count=mesh%cell_count_3d)
 
     if (tag == 'h1' .and. iMa_dst > 0) call fiona_output(tag, 'qflx_sfc_dn_ma_dst', reshape(state%qflx_sfc_dn(:,iMa_dst), mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)

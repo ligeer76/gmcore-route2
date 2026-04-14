@@ -25,7 +25,6 @@ module gomars_v1_dustcyc_mod
   public gomars_v1_dustcyc_run
 
   real(r8), parameter :: cpp       = 744.5_r8
-  real(r8), parameter :: reff_lift = 2.0e-6_r8
 
 contains
 
@@ -64,24 +63,24 @@ contains
         psx   = ps  (i)**x
         pconx = pcon(i)**x
         b = (psx - pconx) / ((ps(i) - pcon(i)) * x * psx / ps(i))
-        dstflx(i) = max(alpha_d * (1 - b) * ht_pbl(i) * dt, 0.0_r8)
+        dstflx(i) = max(alpha_d * (1 - b) * ht_pbl(i), 0.0_r8)
         if (dstflx(i) > 0) then
           rm = reff_lift * exp(-0.5_r8 * dev_dst**2)
           mp = 4.0_r8 / 3.0_r8 * pi * rm**3 * rho_dst
-          madd = dstflx(i) / dp(i,nlev) * g
+          madd = dstflx(i) * dt / dp(i,nlev) * g
           nadd = madd / mp
           ! Find index of PBL top.
-          do k = nlev, 1, -1
-            if (p(i,k) >= pcon(i)) then
-              q(i,k,iMa_dst) = q(i,k,iMa_dst) + madd
-              q(i,k,iNb_dst) = q(i,k,iNb_dst) + nadd
-            else
-              exit
-            end if
-          end do
-          ! q(i,nlev,iMa_dst) = q(i,nlev,iMa_dst) + madd
-          ! q(i,nlev,iNb_dst) = q(i,nlev,iNb_dst) + nadd
-          qsfc(i,iMa_dst) = qsfc(i,iMa_dst) - dstflx(i)
+          ! do k = nlev, 1, -1
+          !   if (p(i,k) >= pcon(i)) then
+          !     q(i,k,iMa_dst) = q(i,k,iMa_dst) + madd
+          !     q(i,k,iNb_dst) = q(i,k,iNb_dst) + nadd
+          !   else
+          !     exit
+          !   end if
+          ! end do
+          q(i,nlev,iMa_dst) = q(i,nlev,iMa_dst) + madd
+          q(i,nlev,iNb_dst) = q(i,nlev,iNb_dst) + nadd
+          qsfc(i,iMa_dst) = qsfc(i,iMa_dst) - dstflx(i) * dt
         end if
       end if
     end do
@@ -95,7 +94,7 @@ contains
     real(r8), intent(in) :: dt
 
     integer i
-    real(r8) rhos, tau, hflx, rm, mp, madd, nadd
+    real(r8) rhos, tau, local_thresh, hflx, rm, mp, madd, nadd
 
     associate (mesh       => state%mesh      , &
                ps         => state%ps        , & ! in
@@ -111,20 +110,21 @@ contains
       rhos = dry_air_density(tg(i), ps(i))
       dstflx(i) = 0
       tau = sqrt(taux(i)**2 + tauy(i)**2)
-      if (tau <= tau_thresh .or. co2ice_sfc(i) > 0) then
+      local_thresh = tau_thresh
+      if (tau <= local_thresh .or. co2ice_sfc(i) > 0) then
         dstflx(i) = 0
       else
         hflx = 2.61_r8 * (tau**1.5_r8 / g / sqrt(rhos)) * &
-          (1 - sqrt(tau_thresh / tau)) * (1 + sqrt(tau_thresh / tau))**2
-        dstflx(i) = max(alpha_n * hflx * dt, 0.0_r8)
+          (1 - sqrt(local_thresh / tau)) * (1 + sqrt(local_thresh / tau))**2
+        dstflx(i) = max(alpha_n * hflx, 0.0_r8)
         if (dstflx(i) > 0) then
           rm = reff_lift * exp(-0.5_r8 * dev_dst**2)
           mp = 4.0_r8 / 3.0_r8 * pi * rm**3 * rho_dst
-          madd = dstflx(i) / dp(i,nlev) * g
+          madd = dstflx(i) * dt / dp(i,nlev) * g
           nadd = madd / mp
           q(i,nlev,iMa_dst) = q(i,nlev,iMa_dst) + madd
           q(i,nlev,iNb_dst) = q(i,nlev,iNb_dst) + nadd
-          qsfc(i,iMa_dst) = qsfc(i,iMa_dst) - dstflx(i)
+          qsfc(i,iMa_dst) = qsfc(i,iMa_dst) - dstflx(i) * dt
         end if
       end if
     end do

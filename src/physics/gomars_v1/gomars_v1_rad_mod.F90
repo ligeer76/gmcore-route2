@@ -458,6 +458,7 @@ contains
                qsfc         => state%qsfc        , & ! in
                co2ice_sfc   => state%co2ice_sfc  , & ! in
                npcflag      => state%npcflag     , & ! in
+               reff_dst     => state%reff_dst    , & ! out
                tausurf      => state%tausurf     , & ! out
                detau        => state%detau       , & ! out
                vsflx_sfc_dn => state%vsflx_sfc_dn, & ! out
@@ -500,7 +501,7 @@ contains
       ! ------------------------------------------------------------------------
       ! Calculate optical properties of dust.
       if (active_dust) then
-        call opt_dst(q(i,:,:), plev, qxvdst, qsvdst, gvdst, qxidst, qsidst, gidst, qextrefdst, taurefdst, taudst)
+        call opt_dst(mesh%gid(i), q(i,:,:), plev, reff_dst(i,:), qxvdst, qsvdst, gvdst, qxidst, qsidst, gidst, qextrefdst, taurefdst, taudst)
         taurefdst(1:3) = 0
         taucum   (1:3) = 0
         do k = 4, 2 * nlev + 3
@@ -690,10 +691,12 @@ contains
 
   end subroutine fillpt
 
-  subroutine opt_dst(q, plev, qxv, qsv, gv, qxi, qsi, gi, qextrefdst, taurefdst, taudst)
+  subroutine opt_dst(gid, q, plev, reff_dst, qxv, qsv, gv, qxi, qsi, gi, qextrefdst, taurefdst, taudst)
 
+    integer , intent(in ) :: gid
     real(r8), intent(in ) :: q         (nlev,ntracers)
     real(r8), intent(in ) :: plev      (2*nlev+3)
+    real(r8), intent(out) :: reff_dst  (  nlev          )
     real(r8), intent(out) :: qxv       (2*nlev+4,nspectv)
     real(r8), intent(out) :: qsv       (2*nlev+4,nspectv)
     real(r8), intent(out) :: gv        (2*nlev+4,nspectv)
@@ -735,15 +738,16 @@ contains
     taudst = 0
 
     do k = 1, nlev
+      ! Calculate the cross-section mean radius (Rs) of the log-normal distribution.
+      Mo = q(k,iMa_dst)
+      No = q(k,iNb_dst) + 1
+      Rs = (Mo / No * cst)**athird * exp(-0.5_r8 * dev_dst**2)
+      ! Define the cross-section weighted distribution, i.e. surface/size bin. Change Rs to Re.
+      Re = min(max(Rs * exp(1.5_r8 * dev_dst**2), 1.0e-7_r8), 50.0e-6_r8)
+      reff_dst(k) = Re
       if (q(k,iMa_dst) > 1.0e-8_r8 .and. q(k,iNb_dst) > 1) then
-        ! Calculate the cross-section mean radius (Rs) of the log-normal distribution.
-        Mo = q(k,iMa_dst)
-        No = q(k,iNb_dst) + 1
-        Rs = (Mo / No * cst)**athird * exp(-0.5_r8 * dev_dst**2)
         ! Calculate the total cross sectional area (Ao) of water ice particles.
         Ao = No * pi * Rs**2
-        ! Define the cross-section weighted distribution, i.e. surface/size bin. Change Rs to Re.
-        Re = min(max(Rs * exp(1.5_r8 * dev_dst**2), 1.0e-7_r8), 50.0e-6_r8)
         do ib = 1, nbin_rt
           wgt(ib) = 0.5_r8 * (erf(log(radb_rt(ib+1) / Re) / dev2) - erf(log(radb_rt(ib) / Re) / dev2))
         end do

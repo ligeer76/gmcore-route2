@@ -112,6 +112,8 @@ module gomars_v1_types_mod
     real(r8), allocatable, dimension(:      ) :: dstflx_wsl
     ! Dust devil lifting flux (kg m-2)
     real(r8), allocatable, dimension(:      ) :: dstflx_ddl
+    ! Dust partical effective radius (um)
+    real(r8), allocatable, dimension(:,:    ) :: reff_dst
     ! Square of Mars distance from sun
     real(r8) :: rsdist
     ! Sedimentation velocity
@@ -194,6 +196,7 @@ contains
     allocate(this%h2oice_sfc    (mesh%ncol                   )); this%h2oice_sfc    = 0
     allocate(this%dstflx_wsl    (mesh%ncol                   )); this%dstflx_wsl    = 0
     allocate(this%dstflx_ddl    (mesh%ncol                   )); this%dstflx_ddl    = 0
+    allocate(this%reff_dst      (mesh%ncol,mesh%nlev         )); this%reff_dst      = 0
     allocate(this%w_sedim       (mesh%ncol,mesh%nlev,naer    )); this%w_sedim       = 0
     allocate(this%deposit       (mesh%ncol,ntracers          )); this%deposit       = 0
 
@@ -250,6 +253,7 @@ contains
     if (allocated(this%h2oice_sfc   )) deallocate(this%h2oice_sfc   )
     if (allocated(this%dstflx_wsl   )) deallocate(this%dstflx_wsl   )
     if (allocated(this%dstflx_ddl   )) deallocate(this%dstflx_ddl   )
+    if (allocated(this%reff_dst     )) deallocate(this%reff_dst     )
     if (allocated(this%w_sedim      )) deallocate(this%w_sedim      )
     if (allocated(this%deposit      )) deallocate(this%deposit      )
 

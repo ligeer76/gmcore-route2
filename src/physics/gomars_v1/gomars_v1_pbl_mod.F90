@@ -160,7 +160,7 @@ contains
       tstar(i) = cdh(i) * dpt
       ! ------------------------------------------------------------------------
       ! Diagnose the surface stress and heat fluxes.
-      rhos      =  dry_air_density(t(i,nlev), p(i,nlev))
+      rhos      =  dry_air_density(tg(i), ps(i))
       taux  (i) =  rhos * ustar(i)**2 * u(i,nlev) / (wsp + 1.0e-16)
       tauy  (i) =  rhos * ustar(i)**2 * v(i,nlev) / (wsp + 1.0e-16)
       ht_pbl(i) = -rhos * cpd * ustar(i) * tstar(i)
@@ -204,6 +204,23 @@ contains
         rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * rho(i,nlev) * cdh(i) * ustar(i) * qsat * coef
         call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
         q(i,:,iMa_vap) = var / rho(i,:)
+      end if
+      ! Dust aerosol
+      if (iMa_dst > 0) then
+        kdf       = kh(i,:)
+        bnd       = 0
+        rhs       = 0
+        var       = rho(i,:) * q(i,:,iMa_dst)
+        call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+        q(i,:,iMa_dst) = var / rho(i,:)
+      end if
+      if (iNb_dst > 0) then
+        kdf       = kh(i,:)
+        bnd       = 0
+        rhs       = 0
+        var       = rho(i,:) * q(i,:,iNb_dst)
+        call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+        q(i,:,iNb_dst) = var / rho(i,:)
       end if
       ! ------------------------------------------------------------------------
       ! Update water ice budget on the surface.

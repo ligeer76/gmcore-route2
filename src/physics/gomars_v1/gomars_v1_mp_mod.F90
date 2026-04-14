@@ -289,7 +289,7 @@ contains
 
   end subroutine gomars_v1_mp_run
 
-  subroutine sedim(gid, dt, t_lev, rho, rho_lev, dz, dz_lev, kh, q, rcor, dens, w_sedim, deposit, qflx_sfc_dn)
+  pure real(r8) function stokes_fall_velocity(t, rho, rcor, dens, std_aer) result(w)
 
     ! Sedimentation is based on the standard Stokes-Cunningham relationships for
     ! particle fall velocity with the slip correction for the thin Martian
@@ -304,6 +304,36 @@ contains
     ! and λ is the mean free path of gas molecules.
     !
     !   cc = 1.246 + 0.42 * exp(-0.87 / K_n)
+
+    real(r8), intent(in) :: t
+    real(r8), intent(in) :: rho
+    real(r8), intent(in) :: rcor
+    real(r8), intent(in) :: dens
+    real(r8), intent(in) :: std_aer
+
+    real(r8) wt  ! Terminal velocity (m s-1)
+    real(r8) dv  ! Air dynamic viscosity (kg m-1 s-1)
+    real(r8) mfp ! Air molecule mean free path (m)
+    real(r8) kn  ! Knudsen number (<<1: continuum regime, ~1: transition regime >>1: free molecular regime)
+    real(r8) cc  ! Cunningham slip correction factor
+
+    ! - Thermal velocity of CO2 molecules
+    wt = sqrt(scale_co2 * t)
+    ! - Air dynamic viscosity
+    dv = 1.59e-6_r8 * t**1.5_r8 / (t + 244.4_r8)
+    ! - Air mean free path
+    mfp = 2 * dv / (rho * wt)
+    ! - Knudsen number
+    kn = mfp / (rcor + eps)
+    ! - Cunningham slip correction factor (Alvarez et al., 2024 gave 1.168 + 0.552 * exp(-0.990 / kn)
+    cc = 1.246_r8 + 0.42_r8 * exp(-0.87_r8 / kn)
+    ! - Fall velocity
+    w  = 2 * g * rcor**2 * dens / (9 * dv) * (1 + cc * kn)
+    w  = -w * exp(-std_aer**2)
+
+  end function stokes_fall_velocity
+
+  subroutine sedim(gid, dt, t_lev, rho, rho_lev, dz, dz_lev, kh, q, rcor, dens, w_sedim, deposit, qflx_sfc_dn)
 
     integer , intent(in   ) :: gid
     real(r8), intent(in   ) :: dt
@@ -322,13 +352,8 @@ contains
 
     integer k, m
     real(r8) q_old(nlev)
-    real(r8) wt       ! Terminal velocity (m s-1)
-    real(r8) dv       ! Air dynamic viscosity (kg m-1 s-1)
-    real(r8) mfp      ! Air molecule mean free path (m)
-    real(r8) kn       ! Knudsen number (<<1: continuum regime, ~1: transition regime >>1: free molecular regime)
-    real(r8) cc       ! Cunningham slip correction factor
     real(r8) w
-    real(r8) lnrho    ! log(rho(k-1) / rho(k))
+    real(r8) lnrho
     real(r8) theta
     real(r8) sigma
     real(r8) rap
@@ -350,19 +375,7 @@ contains
       q(:,m) = q_old
       do k = 2, nlev + 1
         ! Calculate fall velocity on half levels.
-        ! - Thermal velocity of CO2 molecules
-        wt = sqrt(scale_co2 * t_lev(k))
-        ! - Air dynamic viscosity
-        dv = 1.59e-6_r8 * t_lev(k)**1.5_r8 / (t_lev(k) + 244.4_r8)
-        ! - Air mean free path
-        mfp = 2 * dv / (rho_lev(k) * wt)
-        ! - Knudsen number
-        kn = mfp / rcor(k-1,m)
-        ! - Cunningham slip correction factor (Alvarez et al., 2024 gave 1.168 + 0.552 * exp(-0.990 / kn)
-        cc = 1.246_r8 + 0.42_r8 * exp(-0.87_r8 / kn)
-        ! - Fall velocity
-        w  = 2 * g * rcor(k-1,m)**2 * dens(k-1,m) / (9 * dv) * (1 + cc * kn)
-        w  = -w * exp(-std_aer(m)**2)
+        w = stokes_fall_velocity(t_lev(k), rho_lev(k), rcor(k-1,m), dens(k-1,m), std_aer(m))
         ! - Courant number
         cfl = w * dt / dz_lev(k)
         ! Correct the fall velocity accounting for mixing.
