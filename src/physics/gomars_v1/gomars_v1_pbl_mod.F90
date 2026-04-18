@@ -206,22 +206,22 @@ contains
         q(i,:,iMa_vap) = var / rho(i,:)
       end if
       ! Dust aerosol
-      if (iMa_dst > 0) then
-        kdf       = kh(i,:)
-        bnd       = 0
-        rhs       = 0
-        var       = rho(i,:) * q(i,:,iMa_dst)
-        call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-        q(i,:,iMa_dst) = var / rho(i,:)
-      end if
-      if (iNb_dst > 0) then
-        kdf       = kh(i,:)
-        bnd       = 0
-        rhs       = 0
-        var       = rho(i,:) * q(i,:,iNb_dst)
-        call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-        q(i,:,iNb_dst) = var / rho(i,:)
-      end if
+      ! if (iMa_dst > 0) then
+      !   kdf       = kh(i,:)
+      !   bnd       = 0
+      !   rhs       = 0
+      !   var       = rho(i,:) * q(i,:,iMa_dst)
+      !   call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+      !   q(i,:,iMa_dst) = var / rho(i,:)
+      ! end if
+      ! if (iNb_dst > 0) then
+      !   kdf       = kh(i,:)
+      !   bnd       = 0
+      !   rhs       = 0
+      !   var       = rho(i,:) * q(i,:,iNb_dst)
+      !   call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+      !   q(i,:,iNb_dst) = var / rho(i,:)
+      ! end if
       ! ------------------------------------------------------------------------
       ! Update water ice budget on the surface.
       ! qsfc(i,iMa_vap) = qsfc(i,iMa_vap) - h2osub_sfc(i)

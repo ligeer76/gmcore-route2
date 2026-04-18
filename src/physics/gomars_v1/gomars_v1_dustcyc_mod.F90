@@ -24,7 +24,7 @@ module gomars_v1_dustcyc_mod
 
   public gomars_v1_dustcyc_run
 
-  real(r8), parameter :: cpp       = 744.5_r8
+  real(r8), parameter :: cpp = 744.5_r8
 
 contains
 
@@ -65,7 +65,7 @@ contains
         b = (psx - pconx) / ((ps(i) - pcon(i)) * x * psx / ps(i))
         dstflx(i) = max(alpha_d * (1 - b) * ht_pbl(i), 0.0_r8)
         if (dstflx(i) > 0) then
-          rm = reff_lift * exp(-0.5_r8 * dev_dst**2)
+          rm = reff_lift_ddl * exp(-0.5_r8 * dev_dst_ddl**2)
           mp = 4.0_r8 / 3.0_r8 * pi * rm**3 * rho_dst
           madd = dstflx(i) * dt / dp(i,nlev) * g
           nadd = madd / mp
@@ -118,7 +118,7 @@ contains
           (1 - sqrt(local_thresh / tau)) * (1 + sqrt(local_thresh / tau))**2
         dstflx(i) = max(alpha_n * hflx, 0.0_r8)
         if (dstflx(i) > 0) then
-          rm = reff_lift * exp(-0.5_r8 * dev_dst**2)
+          rm = reff_lift_wsl * exp(-0.5_r8 * dev_dst_wsl**2)
           mp = 4.0_r8 / 3.0_r8 * pi * rm**3 * rho_dst
           madd = dstflx(i) * dt / dp(i,nlev) * g
           nadd = madd / mp

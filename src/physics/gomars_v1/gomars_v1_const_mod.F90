@@ -53,6 +53,8 @@ module gomars_v1_const_mod
   real(r8), parameter :: m0         = m_h2o / na
   ! Dust particle density (kg m-3)
   real(r8), parameter :: rho_dst    = 2.5e3_r8
+  ! Standard deviation of the dust distribution
+  real(r8), parameter :: dev_dst    = 0.63676_r8
   ! Water ice particle density (kg m-3)
   real(r8), parameter :: rho_ice    = 917.0_r8
   ! Boltzmann constant divided by CO2 mass (J K-1 kg-1)

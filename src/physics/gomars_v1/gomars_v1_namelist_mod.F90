@@ -42,9 +42,11 @@ module gomars_v1_namelist_mod
   logical  :: use_wsl_newman   = .false.
   logical  :: use_wsl_kmh      = .false.
   ! Effective radius of lifted dust from the surface (um)
-  real(r8) :: reff_lift        = 1.5e-6_r8
+  real(r8) :: reff_lift_ddl    = 1.5e-6_r8
+  real(r8) :: reff_lift_wsl    = 2.0e-6_r8
   ! Standard deviation of the dust distribution
-  real(r8) :: dev_dst          = 0.63676_r8
+  real(r8) :: dev_dst_ddl      = 0.3_r8
+  real(r8) :: dev_dst_wsl      = 0.63676_r8
   ! Standard deviation of the water ice distribution
   real(r8) :: dev_ice          = 0.30870_r8
   ! Wind stress threshold for wind stress dust lifting (Pa)
@@ -71,8 +73,10 @@ module gomars_v1_namelist_mod
     wsl_scheme               , &
     use_wsl_newman           , &
     use_wsl_kmh              , &
-    reff_lift                , &
-    dev_dst                  , &
+    reff_lift_ddl            , &
+    reff_lift_wsl            , &
+    dev_dst_ddl              , &
+    dev_dst_wsl              , &
     dev_ice                  , &
     tau_thresh               , &
     alpha_n
