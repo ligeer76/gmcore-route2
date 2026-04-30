@@ -10,7 +10,7 @@ parser.add_argument('--my', type=int, required=True)
 args = parser.parse_args()
 
 f = addfile(args.input)
-f = f[['phs', 'tausurf', 'tg', 'taux', 'tauy', 'ht_pbl', 'dstflx_ddl', 'dstflx_wsl', 'MY', 'Ls']]
+f = f[['phs', 'tausurf', 'rhod', 'gz_lev', 'reff_dst', 'taux', 'tauy', 'ht_pbl', 'dstflx_ddl', 'dstflx_wsl', 'MY', 'Ls']]
 
 if args.my == -1:
 	args.my = f.MY[-1]
@@ -23,7 +23,9 @@ lat = f.lat
 f = f.coarsen(time=args.hours_per_sol, boundary='trim').mean('time')
 phs = f.phs
 tausurf = f.tausurf
-tg = f.tg
+rhod = f.rhod
+gz_lev = f.gz_lev
+reff_dst = f.reff_dst
 taux = f.taux
 tauy = f.tauy
 ht_pbl = f.ht_pbl
@@ -34,7 +36,11 @@ time = f.time
 
 cdod610 = tausurf * 610 / phs / 3.67
 cdod610 = cdod610.mean('lon').transpose()
-tg = tg.mean('lon').transpose()
+dz = rhod
+dz[:] = (gz_lev.diff('ilev') / 3.72).values
+wgt = rhod * dz
+reff = (reff_dst * wgt).sum('lev') / wgt.sum('lev')
+reff = reff.mean('lon').transpose()
 stress = np.sqrt(taux**2 + tauy**2).mean('lon').transpose()
 ht_pbl = ht_pbl.mean('lon').transpose()
 dstflx_ddl = dstflx_ddl.mean('lon').transpose()
@@ -106,11 +112,11 @@ ax.set_ylabel('Latitude')
 ax.set_title('CDOD@610Pa')
 
 ax = fig.add_subplot(3, 2, 2)
-plt.colorbar(ax.contourf(time, lat, tg, levels=np.linspace(160, 250, 11), cmap='jet', extend='both'), pad=0.01)
+plt.colorbar(ax.contourf(time, lat, reff, levels=np.linspace(0, 2.0e-6, 11), cmap='jet', extend='both'), pad=0.01)
 set_mars_ls_axis(ax, time, Ls, [0, 90, 180, 225, 270, 315, 360])
 ax.set_xlabel('Ls (deg)')
 ax.set_ylabel('Latitude')
-ax.set_title('Surface Temperature (K)')
+ax.set_title('Effective Radius (m)')
 
 ax = fig.add_subplot(3, 2, 3)
 plt.colorbar(ax.contourf(time, lat, dstflx_ddl, levels=np.linspace(0, 1.0e-9, 11), cmap='pink_r', extend='both'), pad=0.01)

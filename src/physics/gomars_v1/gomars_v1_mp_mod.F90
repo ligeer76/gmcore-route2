@@ -221,7 +221,7 @@ contains
                q           => state%q          , & ! inout
                rho         => state%rhod       , & ! out
                rho_lev     => state%rhod_lev   , & ! out
-               w_sedim     => state%w_sedim    , & ! out
+               wsed        => state%wsed       , & ! out
                deposit     => state%deposit    , & ! out
                qsfc        => state%qsfc       , & ! inout
                qflx_sfc_dn => state%qflx_sfc_dn)   ! inout
@@ -272,14 +272,14 @@ contains
       ! Always check the order of sedimentation and nucleation condensation.
       ! PBL is called before microphysics, so do sedimentation first.
       call sedim(mesh%gid(i), dt, t_lev(i,:), rho(i,:), rho_lev(i,:), dz(i,:), dz_lev(i,:), &
-                 kh(i,:), q(i,:,:), rcor(:,:), dens(:,:), w_sedim(i,:,:), deposit(i,:), qflx_sfc_dn(i,:))
+                 kh(i,:), q(i,:,:), rcor(:,:), dens(:,:), wsed(i,:,:), deposit(i,:), qflx_sfc_dn(i,:))
 
       ! Update tracers on the surface.
       qsfc(i,:) = qsfc(i,:) + deposit(i,:)
 
       if (any(q(i,:,iMa_dst) < 0)) then
         do k = 1, nlev
-          print *, k, w_sedim(i,k,iMa_dst), state%pt(i,k), state%ri(i,k+1), kh(i,k+1), q(i,k,iMa_dst)
+          print *, k, wsed(i,k,iMa_dst), state%pt(i,k), state%ri(i,k+1), kh(i,k+1), q(i,k,iMa_dst)
         end do
         print *, mesh%gid(i), qsfc(i,iMa_dst)
         stop 999
@@ -333,7 +333,7 @@ contains
 
   end function stokes_fall_velocity
 
-  subroutine sedim(gid, dt, t_lev, rho, rho_lev, dz, dz_lev, kh, q, rcor, dens, w_sedim, deposit, qflx_sfc_dn)
+  subroutine sedim(gid, dt, t_lev, rho, rho_lev, dz, dz_lev, kh, q, rcor, dens, wsed, deposit, qflx_sfc_dn)
 
     integer , intent(in   ) :: gid
     real(r8), intent(in   ) :: dt
@@ -346,7 +346,7 @@ contains
     real(r8), intent(inout) :: q           (nlev,ntracers)
     real(r8), intent(in   ) :: rcor        (nlev,naer    ) ! Particle radius (m)
     real(r8), intent(in   ) :: dens        (nlev,naer    ) ! Particle density (kg m-3)
-    real(r8), intent(inout) :: w_sedim     (nlev,naer    ) ! Sedimentation velocity (m s-1)
+    real(r8), intent(inout) :: wsed        (nlev,naer    ) ! Sedimentation velocity (m s-1)
     real(r8), intent(inout) :: deposit     (     ntracers)
     real(r8), intent(inout) :: qflx_sfc_dn (     ntracers) ! Tracer mass downward flux at the surface (kg m-2 s-1)
 
@@ -414,7 +414,7 @@ contains
             end if
           end if
         end if
-        w_sedim(k-1,m) = w
+        wsed(k-1,m) = w
         ! Calculate fluxes.
         if (kh(k) /= 0) then
           if (theta /= 0) then ! Has turbulent mixing and sedimentation or density gradient.

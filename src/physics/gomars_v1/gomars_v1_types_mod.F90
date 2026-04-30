@@ -117,7 +117,7 @@ module gomars_v1_types_mod
     ! Square of Mars distance from sun
     real(r8) :: rsdist
     ! Sedimentation velocity
-    real(r8), allocatable, dimension(:,:,:  ) :: w_sedim
+    real(r8), allocatable, dimension(:,:,:  ) :: wsed
     ! Deposition mass on the surface (kg m-2)
     real(r8), allocatable, dimension(:,    :) :: deposit
     ! Total CO2 mass
@@ -197,7 +197,7 @@ contains
     allocate(this%dstflx_wsl    (mesh%ncol                   )); this%dstflx_wsl    = 0
     allocate(this%dstflx_ddl    (mesh%ncol                   )); this%dstflx_ddl    = 0
     allocate(this%reff_dst      (mesh%ncol,mesh%nlev         )); this%reff_dst      = 0
-    allocate(this%w_sedim       (mesh%ncol,mesh%nlev,naer    )); this%w_sedim       = 0
+    allocate(this%wsed          (mesh%ncol,mesh%nlev,naer    )); this%wsed          = 0
     allocate(this%deposit       (mesh%ncol,ntracers          )); this%deposit       = 0
 
     call this%physics_state_init(mesh)
@@ -254,7 +254,7 @@ contains
     if (allocated(this%dstflx_wsl   )) deallocate(this%dstflx_wsl   )
     if (allocated(this%dstflx_ddl   )) deallocate(this%dstflx_ddl   )
     if (allocated(this%reff_dst     )) deallocate(this%reff_dst     )
-    if (allocated(this%w_sedim      )) deallocate(this%w_sedim      )
+    if (allocated(this%wsed         )) deallocate(this%wsed         )
     if (allocated(this%deposit      )) deallocate(this%deposit      )
 
     call this%physics_state_clear()

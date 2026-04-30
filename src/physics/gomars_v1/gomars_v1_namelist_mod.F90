@@ -45,7 +45,7 @@ module gomars_v1_namelist_mod
   real(r8) :: reff_lift_ddl    = 1.5e-6_r8
   real(r8) :: reff_lift_wsl    = 2.0e-6_r8
   ! Standard deviation of the dust distribution
-  real(r8) :: dev_dst_ddl      = 0.3_r8
+  real(r8) :: dev_dst_ddl      = 0.63676_r8
   real(r8) :: dev_dst_wsl      = 0.63676_r8
   ! Standard deviation of the water ice distribution
   real(r8) :: dev_ice          = 0.30870_r8
