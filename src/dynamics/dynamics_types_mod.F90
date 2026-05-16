@@ -146,7 +146,7 @@ module dynamics_types_mod
     type(latlon_field3d_type) dmg_lon     ! Mass on zonal edge
     type(latlon_field3d_type) dmg_lat     ! Mass on merdional edge
     type(latlon_field3d_type) dmg_vtx     ! Mass on vertex
-    type(latlon_field3d_type) pkh_lev     ! Exner pressure on half levels
+    type(latlon_field3d_type) pk_lev      ! Exner pressure on half levels
     type(latlon_field3d_type) mfz         ! Vertical mass flux on full levels
     type(latlon_field3d_type) mfz_lev     ! Vertical mass flux on half levels
     type(latlon_field3d_type) mfz_lev_lon ! Vertical coordinate speed multiplied by 𝛛π/𝛛η on zonal edge
@@ -1304,15 +1304,15 @@ contains
     end if
     if (baroclinic) then
       call append_field(this%fields                                          , &
-        name            ='pkh_lev'                                           , &
-        long_name       ='Hydrostatic pressure under Kappa exponent'         , &
+        name            ='pk_lev'                                            , &
+        long_name       ='Pressure under Kappa exponent'                     , &
         units           ='Pa'                                                , &
         loc             ='lev'                                               , &
         mesh            =mesh                                                , &
         halo            =halo                                                , &
         output          =''                                                  , &
         restart         =.false.                                             , &
-        field           =this%pkh_lev                                        )
+        field           =this%pk_lev                                         )
       call append_field(this%fields                                          , &
         name            ='mfz_lev_lon'                                       , &
         long_name       ='Vertical mass flux'                                , &

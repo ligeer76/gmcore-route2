@@ -68,18 +68,22 @@ contains
 
   end subroutine interp_final
 
-  subroutine interp_run_3d(x, y, extrap, extrap_type)
+  subroutine interp_run_3d(x, y, extrap, extrap_type, lagrange, lagrange_order)
 
     type(latlon_field3d_type), intent(inout) :: x
     type(latlon_field3d_type), intent(inout) :: y
     logical, intent(in), optional :: extrap
     integer, intent(in), optional :: extrap_type
+    logical, intent(in), optional :: lagrange
+    integer, intent(in), optional :: lagrange_order
 
-    logical extrap_opt
+    logical extrap_opt, lagrange_opt
     real(r8) a, b, c, x1, x2, x3
+    real(r8) xx(6), wgt(6)
     integer i, j, k
 
     extrap_opt = .true.; if (present(extrap)) extrap_opt = extrap
+    lagrange_opt = .false.; if (present(lagrange)) lagrange_opt = lagrange
 
     call wait_halo(x)
 
@@ -105,24 +109,143 @@ contains
     ! --------------------------------------------------------------------------
     case ('cell>lev')
       if (x%mesh%full_nlev == 1) return
-      ! -------
-      !
-      ! ===o=== k-1
-      !
-      ! ---?--- k
-      !
-      ! ===o=== k
-      !
-      ! -------
-      do k = x%mesh%half_kds + 1, x%mesh%half_kde - 1
-        a = x%mesh%full_dlev(k-1) / (2 * x%mesh%half_dlev(k))
-        b = x%mesh%full_dlev(k  ) / (2 * x%mesh%half_dlev(k))
-        do j = x%mesh%full_jds, x%mesh%full_jde
-          do i = x%mesh%full_ids, x%mesh%full_ide
-            y%d(i,j,k) = a * x%d(i,j,k-1) + b * x%d(i,j,k)
+      if (lagrange_opt) then
+        ! Apply Lagrangian interpolation.
+        select case (lagrange_order)
+        case (1)
+          do k = x%mesh%half_kds + 1, x%mesh%half_kde - 1
+            call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-1:k), wgt(1:2))
+            do j = x%mesh%full_jds, x%mesh%full_jde
+              do i = x%mesh%full_ids, x%mesh%full_ide
+                y%d(i,j,k) = sum(wgt(1:2) * x%d(i,j,k-1:k))
+              end do
+            end do
+          end do
+          k = x%mesh%half_kds
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k:k+1), wgt(1:2))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:2) * x%d(i,j,k:k+1))
+            end do
+          end do
+          k = x%mesh%half_kde
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-2:k-1), wgt(1:2))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:2) * x%d(i,j,k-1:k))
+            end do
+          end do
+        case (3)
+          do k = x%mesh%half_kds + 2, x%mesh%half_kde - 2
+            call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-2:k+1), wgt(1:4))
+            do j = x%mesh%full_jds, x%mesh%full_jde
+              do i = x%mesh%full_ids, x%mesh%full_ide
+                y%d(i,j,k) = sum(wgt(1:4) * x%d(i,j,k-2:k+1))
+              end do
+            end do
+          end do
+          k = x%mesh%half_kds
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k:k+3), wgt(1:4))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:4) * x%d(i,j,k:k+3))
+            end do
+          end do
+          k = x%mesh%half_kds + 1
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-1:k+2), wgt(1:4))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:4) * x%d(i,j,k-1:k+2))
+            end do
+          end do
+          k = x%mesh%half_kde - 1
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-2:k+1), wgt(1:4))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:4) * x%d(i,j,k-2:k+1))
+            end do
+          end do
+          k = x%mesh%half_kde
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-3:k), wgt(1:4))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:4) * x%d(i,j,k-3:k))
+            end do
+          end do
+        case (5)
+          do k = x%mesh%half_kds + 3, x%mesh%half_kde - 3
+            call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-3:k+2), wgt(1:6))
+            do j = x%mesh%full_jds, x%mesh%full_jde
+              do i = x%mesh%full_ids, x%mesh%full_ide
+                y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-3:k+2))
+              end do
+            end do
+          end do
+          k = x%mesh%half_kds
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k:k+5), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k:k+5))
+            end do
+          end do
+          k = x%mesh%half_kds + 1
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-1:k+4), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-1:k+4))
+            end do
+          end do
+          k = x%mesh%half_kds + 2
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-2:k+3), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-2:k+3))
+            end do
+          end do
+          k = x%mesh%half_kde - 2
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-4:k+1), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-4:k+1))
+            end do
+          end do
+          k = x%mesh%half_kde - 1
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-5:k), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-5:k))
+            end do
+          end do
+          k = x%mesh%half_kde
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-6:k-1), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-6:k-1))
+            end do
+          end do
+        case default
+          call log_error('Unsupported Lagrange interpolation order: ' // to_str(lagrange_order) // '!', __FILE__, __LINE__)
+        end select
+      else
+        ! -------
+        !
+        ! ===o=== k-1
+        !
+        ! ---?--- k
+        !
+        ! ===o=== k
+        !
+        ! -------
+        do k = x%mesh%half_kds + 1, x%mesh%half_kde - 1
+          a = x%mesh%full_dlev(k-1) / (2 * x%mesh%half_dlev(k))
+          b = x%mesh%full_dlev(k  ) / (2 * x%mesh%half_dlev(k))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = a * x%d(i,j,k-1) + b * x%d(i,j,k)
+            end do
           end do
         end do
-      end do
+      end if
       if (extrap_opt) then
         k = x%mesh%half_kds
         x1 = x%mesh%full_lev(k  ) - x%mesh%half_lev(k)
@@ -446,5 +569,23 @@ contains
     end select
 
   end subroutine average_run_3d
+
+  pure subroutine lagrange_wgt(x0, x, w)
+
+    real(r8), intent(in) :: x0
+    real(r8), intent(in) :: x(:)
+    real(r8), intent(out) :: w(size(x))
+
+    integer i, j, n
+
+    n = size(x)
+    do i = 1, n
+      w(i) = 1.0_r8
+      do j = 1, n
+        if (j /= i) w(i) = w(i) * (x0 - x(j)) / (x(i) - x(j))
+      end do
+    end do
+
+  end subroutine lagrange_wgt
 
 end module interp_mod

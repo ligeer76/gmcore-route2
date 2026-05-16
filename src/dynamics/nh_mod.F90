@@ -375,17 +375,11 @@ contains
       end do
     end if
     ! Calculate half level pressure from w equation.
-    new_p_lev%d(:,:,1) = ptop
-    do k = mesh%half_kds + 1, mesh%half_kde
-      do j = mesh%full_jds, mesh%full_jde
-        do i = mesh%full_ids, mesh%full_ide
-          new_p_lev%d(i,j,k) = new_p_lev%d(i,j,k-1) + (            &
-            ((new_w_lev%d(i,j,k-1) - old_w_lev%d(i,j,k-1)) / dt -  &
-             adv_w_lev%d(i,j,k-1) + g) * (1 + qm_lev%d(i,j,k-1)) + &
-            ((new_w_lev%d(i,j,k  ) - old_w_lev%d(i,j,k  )) / dt -  &
-             adv_w_lev%d(i,j,k  ) + g) * (1 + qm_lev%d(i,j,k  ))   &
-          ) * 0.5_r8 / g * new_dmg%d(i,j,k-1)
-        end do
+    call interp_run(new_p, new_p_lev, lagrange=.true., lagrange_order=5)
+    do j = mesh%full_jds, mesh%full_jde
+      do i = mesh%full_ids, mesh%full_ide
+        new_p_lev%d(i,j,mesh%half_kds) = new_p%d(i,j,mesh%full_kds) - 0.5_r8 * new_dmg%d(i,j,mesh%full_kds)
+        new_p_lev%d(i,j,mesh%half_kde) = new_p%d(i,j,mesh%full_kde) + 0.5_r8 * new_dmg%d(i,j,mesh%full_kde)
       end do
     end do
     call fill_halo(new_p_lev, west_halo=.false., south_halo=.false., async=.true.)
