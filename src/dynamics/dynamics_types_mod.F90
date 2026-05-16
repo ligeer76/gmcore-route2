@@ -324,6 +324,7 @@ contains
         mesh            =filter_mesh                                         , &
         halo            =filter_halo                                         , &
         halo_cross_pole =.true.                                              , &
+        output          ='h0'                                                , &
         restart         =.true.                                              , &
         field           =this%pt                                             )
     end if
@@ -687,18 +688,21 @@ contains
 
   end subroutine dtend_init
 
-  subroutine dtend_reset_flags(this)
+  subroutine dtend_reset_flags(this, pass)
 
     class(dtend_type), intent(inout) :: this
+    integer, intent(in) :: pass
 
-    this%dudt%d = 0
-    this%dvdt%d = 0
+    if (pass == forward_pass) then
+      this%dudt%d = 0
+      this%dvdt%d = 0
 
-    this%update_u   = .false.
-    this%update_v   = .false.
-    this%update_gz  = .false.
-    this%update_pt  = .false.
-    this%update_mgs = .false.
+      this%update_u   = .false.
+      this%update_v   = .false.
+      this%update_gz  = .false.
+      this%update_pt  = .false.
+      this%update_mgs = .false.
+    end if
 
   end subroutine dtend_reset_flags
 
