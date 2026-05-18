@@ -311,6 +311,7 @@ module namelist_mod
     cam_namelist_path         , &
     gmcore_data_dir           , &
     use_zs_grad_filter        , &
+    topo_max_slope            , &
     use_zs_zonal_filter       , &
     zs_zonal_filter_cycles    , &
     zs_grad_filter_order      , &
@@ -507,6 +508,7 @@ contains
     end if
       write(*, *) 'use_zs_grad_filter     = ', to_str(use_zs_grad_filter)
     if (use_zs_grad_filter) then
+      write(*, *) 'topo_max_slope         = ', topo_max_slope
       write(*, *) 'zs_grad_filter_coef    = ', zs_grad_filter_coef
       write(*, *) 'zs_grad_filter_cycles  = ', to_str(zs_grad_filter_cycles)
     end if

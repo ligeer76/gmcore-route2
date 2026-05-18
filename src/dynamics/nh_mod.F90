@@ -369,7 +369,7 @@ contains
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds, mesh%full_jde + merge(0, 1, mesh%has_north_pole())
           do i = mesh%full_ids, mesh%full_ide + 1
-            new_p%d(i,j,k) = new_p%d(i,j,k) + p_damp_coef * (new_p%d(i,j,k) - old_p%d(i,j,k))
+            new_p%d(i,j,k) = new_p%d(i,j,k) - p_damp_coef * (new_p%d(i,j,k) - old_p%d(i,j,k))
           end do
         end do
       end do
