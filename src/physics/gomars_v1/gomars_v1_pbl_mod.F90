@@ -54,7 +54,7 @@ contains
     real(r8) ml2, dudz, dvdz, dptdz, shr
     real(r8) km0, kh0, kmin
     real(r8) lnzz, dpt, wsp, rib, fm, fh
-    real(r8) rhos, alpha, qsat, coef
+    real(r8) wgt(nlev), rhos, alpha, qsat, coef
     real(r8) kdf(nlev+1), rhs(nlev), bnd, var(nlev)
 
     associate (mesh       => state%mesh      , &
@@ -65,7 +65,6 @@ contains
                t          => state%t         , & ! inout
                pt         => state%pt        , & ! inout
                pt_lev     => state%pt_lev    , & ! in
-               rho        => state%rhod      , & ! in
                p          => state%p         , & ! in
                pk         => state%pk        , & ! in
                z          => state%z         , & ! in
@@ -93,8 +92,8 @@ contains
                rhouch     => state%rhouch    , & ! out
                qsfc       => state%qsfc      )   ! inout
     do i = 1, mesh%ncol
-      ! TEST: Use constant mass weight.
-      rho(i,:) = ps(i) - ptrop
+      ! TEST: Use constant column total mass as weight.
+      wgt = ps(i) - ptrop
       ! ------------------------------------------------------------------------
       h     = z    (i,:) - zs(i)
       h_lev = z_lev(i,:) - zs(i)
@@ -180,47 +179,47 @@ contains
       bnd       = dt / dz(i,nlev) * cdm(i) * ustar(i)
       rhs       = 0
       ! - Zonal wind
-      var       = rho(i,:) * u(i,:)
+      var       = wgt * u(i,:)
       call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      u(i,:)    = var / rho(i,:)
+      u(i,:)    = var / wgt
       ! - Meridional wind
-      var       = rho(i,:) * v(i,:)
+      var       = wgt * v(i,:)
       call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      v(i,:)    = var / rho(i,:)
+      v(i,:)    = var / wgt
       ! Potential temperature
       kdf       = kh(i,:)
       bnd       = dt / dz(i,nlev) * cdh(i) * ustar(i)
-      rhs       = rho(i,:) * qrad(i,:) * dt
-      var       = rho(i,:) * pt(i,:)
-      rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * rho(i,nlev) * cdh(i) * ustar(i) * tg(i)
+      rhs       = wgt * qrad(i,:) * dt
+      var       = wgt * pt(i,:)
+      rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * wgt(nlev) * cdh(i) * ustar(i) * tg(i)
       call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      pt(i,:)   = var / rho(i,:)
+      pt(i,:)   = var / wgt
       ! Water vapor
       if (iMa_vap > 0) then
         kdf       = kh(i,:)
         bnd       = dt / dz(i,nlev) * cdh(i) * ustar(i) * coef
         rhs       = 0
-        var       = rho(i,:) * q(i,:,iMa_vap)
-        rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * rho(i,nlev) * cdh(i) * ustar(i) * qsat * coef
+        var       = wgt * q(i,:,iMa_vap)
+        rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * wgt(nlev) * cdh(i) * ustar(i) * qsat * coef
         call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-        q(i,:,iMa_vap) = var / rho(i,:)
+        q(i,:,iMa_vap) = var / wgt
       end if
       ! Dust aerosol
       ! if (iMa_dst > 0) then
       !   kdf       = kh(i,:)
       !   bnd       = 0
       !   rhs       = 0
-      !   var       = rho(i,:) * q(i,:,iMa_dst)
+      !   var       = wgt * q(i,:,iMa_dst)
       !   call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      !   q(i,:,iMa_dst) = var / rho(i,:)
+      !   q(i,:,iMa_dst) = var / wgt
       ! end if
       ! if (iNb_dst > 0) then
       !   kdf       = kh(i,:)
       !   bnd       = 0
       !   rhs       = 0
-      !   var       = rho(i,:) * q(i,:,iNb_dst)
+      !   var       = wgt * q(i,:,iNb_dst)
       !   call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      !   q(i,:,iNb_dst) = var / rho(i,:)
+      !   q(i,:,iNb_dst) = var / wgt
       ! end if
       ! ------------------------------------------------------------------------
       ! Update water ice budget on the surface.

@@ -226,12 +226,6 @@ contains
                qsfc        => state%qsfc       , & ! inout
                qflx_sfc_dn => state%qflx_sfc_dn)   ! inout
     do i = 1, mesh%ncol
-      ! Update air density since temperature may be changed.
-      do k = 1, nlev
-        rho    (i,k) = dry_air_density(t    (i,k), p    (i,k))
-        rho_lev(i,k) = dry_air_density(t_lev(i,k), p_lev(i,k))
-      end do
-      rho_lev(i,nlev+1) = rho(i,nlev)
       do k = 1, nlev
         do m = 1, naer
           q(i,k,m) = max(q(i,k,m), 0.0_r8)

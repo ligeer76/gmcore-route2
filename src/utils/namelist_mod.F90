@@ -62,7 +62,7 @@ module namelist_mod
   logical         :: restart                  = .false.
 
   logical         :: prepare_regrid_gz        = .true.
-  logical         :: init_hydrostatic_gz      = .false.
+  logical         :: init_hydrostatic_gz      = .true.
 
   character(30)   :: physics_suite            = 'N/A'
   character(30)   :: mp_scheme                = 'N/A'

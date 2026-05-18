@@ -119,6 +119,7 @@ contains
           state%tstrat    (icol) = state%t_bot(icol)
           state%co2ice_sfc(icol) = 0
           state%tg        (icol) = state%t_bot(icol)
+          state%qsfc(icol,iMa_dst) = 125
         end do
       end if
       if (.not. restart) then

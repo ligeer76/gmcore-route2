@@ -72,6 +72,7 @@ contains
       class(physics_state_type), intent(inout) :: pstate
 
       integer i, j, k, m, icol
+      real(r8) a, b, x1, x2
 
       associate (mesh   => block%mesh         , &
                  dstate => block%dstate(itime), &
@@ -139,6 +140,42 @@ contains
             pstate%z_lev  (icol,k) = dstate%gz_lev%d(i,j,k) / g
             icol = icol + 1
           end do
+        end do
+      end do
+      ! Interpolate from full levels.
+      do k = mesh%half_kds + 1, mesh%half_kde - 1
+        icol = 1
+        a = mesh%full_dlev(k-1) / (2 * mesh%half_dlev(k))
+        b = mesh%full_dlev(k  ) / (2 * mesh%half_dlev(k))
+        do j = mesh%full_jds, mesh%full_jde
+          do i = mesh%full_ids, mesh%full_ide
+            pstate%rhod_lev(icol,k) = a * pstate%rhod(icol,k-1) + b * pstate%rhod(icol,k)
+            icol = icol + 1
+          end do
+        end do
+      end do
+      k = mesh%half_kds
+      x1 = mesh%full_lev(k  ) - mesh%half_lev(k)
+      x2 = mesh%full_lev(k+1) - mesh%half_lev(k)
+      a =  x2 / (x2 - x1)
+      b = -x1 / (x2 - x1)
+      icol = 1
+      do j = mesh%full_jds, mesh%full_jde
+        do i = mesh%full_ids, mesh%full_ide
+          pstate%rhod_lev(icol,k) = a * pstate%rhod(icol,k) + b * pstate%rhod(icol,k+1)
+          icol = icol + 1
+        end do
+      end do
+      k = mesh%half_kde
+      x1 = mesh%half_lev(k) - mesh%full_lev(k-1)
+      x2 = mesh%half_lev(k) - mesh%full_lev(k-2)
+      a =  x2 / (x2 - x1)
+      b = -x1 / (x2 - x1)
+      icol = 1
+      do j = mesh%full_jds, mesh%full_jde
+        do i = mesh%full_ids, mesh%full_ide
+          pstate%rhod_lev(icol,k) = a * pstate%rhod(icol,k-1) + b * pstate%rhod(icol,k-2)
+          icol = icol + 1
         end do
       end do
       do k = mesh%half_kds + 1, mesh%half_kde - 1
