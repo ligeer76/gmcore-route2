@@ -63,7 +63,10 @@ contains
     real(r8), parameter :: b   = 247.7874_r8
     real(r8), parameter :: c   = -1.0385_r8
     real(r8), parameter :: ps0 = 1013.0_r8 ! hPa
-    real(r8) p, t
+    ! Mars isothermal reference atmosphere
+    real(r8), parameter :: mars_t0  = 170.0_r8   ! K
+    real(r8), parameter :: mars_ps0 = 701.0_r8   ! Pa (reference surface pressure)
+    real(r8) p, t, p_lev_k, p_lev_kp1
     integer iblk, i, j, k
 
     call pgf_ptb_final()
@@ -75,29 +78,59 @@ contains
                  ref_ps => blocks(iblk)%static%ref_ps, &
                  pro    => ref_profiles(iblk)        )
       call pro%init(mesh, blocks(iblk)%halo)
-      do k = mesh%half_kds, mesh%half_kde
-        do j = mesh%full_jds, mesh%full_jde
-          do i = mesh%full_ids, mesh%full_ide
-            p = vert_coord_calc_mg_lev(k, ref_ps%d(i,j)) / 100
-            pro%gz_lev%d(i,j,k) = -rd * (a * (p - ps0) + b / (1 + c) * (p**(1 + c) - ps0**(1 + c)))
+
+      select case (planet)
+      case ('earth')
+        do k = mesh%half_kds, mesh%half_kde
+          do j = mesh%full_jds, mesh%full_jde
+            do i = mesh%full_ids, mesh%full_ide
+              p = vert_coord_calc_mg_lev(k, ref_ps%d(i,j)) / 100
+              pro%gz_lev%d(i,j,k) = -rd * (a * (p - ps0) + b / (1 + c) * (p**(1 + c) - ps0**(1 + c)))
+            end do
           end do
         end do
-      end do
-      do k = mesh%full_kds, mesh%full_kde
-        do j = mesh%full_jds, mesh%full_jde + merge(0, 1, mesh%has_north_pole())
-          do i = mesh%full_ids, mesh%full_ide + 1
-            p = vert_coord_calc_mg(k, ref_ps%d(i,j)) / 100
-            t = p * (a + b * p**c)
-            pro%mg %d(i,j,k) = p * 100
-            pro%gz %d(i,j,k) = -rd * (a * (p - ps0) + b / (1 + c) * (p**(1 + c) - ps0**(1 + c)))
-            pro%ad %d(i,j,k) = rd * t / (p * 100)
-            pro%mpt%d(i,j,k) = dry_potential_temperature(t, pro%mg%d(i,j,k)) * ( &
-              vert_coord_calc_mg_lev(k+1, ref_ps%d(i,j)) - &
-              vert_coord_calc_mg_lev(k  , ref_ps%d(i,j))   &
-            )
+        do k = mesh%full_kds, mesh%full_kde
+          do j = mesh%full_jds, mesh%full_jde + merge(0, 1, mesh%has_north_pole())
+            do i = mesh%full_ids, mesh%full_ide + 1
+              p = vert_coord_calc_mg(k, ref_ps%d(i,j)) / 100
+              t = p * (a + b * p**c)
+              pro%mg %d(i,j,k) = p * 100
+              pro%gz %d(i,j,k) = -rd * (a * (p - ps0) + b / (1 + c) * (p**(1 + c) - ps0**(1 + c)))
+              pro%ad %d(i,j,k) = rd * t / (p * 100)
+              pro%mpt%d(i,j,k) = dry_potential_temperature(t, pro%mg%d(i,j,k)) * ( &
+                vert_coord_calc_mg_lev(k+1, ref_ps%d(i,j)) - &
+                vert_coord_calc_mg_lev(k  , ref_ps%d(i,j))   &
+              )
+            end do
           end do
         end do
-      end do
+      case ('mars')
+        do k = mesh%half_kds, mesh%half_kde
+          do j = mesh%full_jds, mesh%full_jde
+            do i = mesh%full_ids, mesh%full_ide
+              p = vert_coord_calc_mg_lev(k, ref_ps%d(i,j))  ! Pa
+              pro%gz_lev%d(i,j,k) = rd * mars_t0 * log(mars_ps0 / max(p, 1.0e-6_r8))
+            end do
+          end do
+        end do
+        do k = mesh%full_kds, mesh%full_kde
+          do j = mesh%full_jds, mesh%full_jde + merge(0, 1, mesh%has_north_pole())
+            do i = mesh%full_ids, mesh%full_ide + 1
+              p = vert_coord_calc_mg(k, ref_ps%d(i,j))  ! Pa
+              p_lev_k   = vert_coord_calc_mg_lev(k  , ref_ps%d(i,j))
+              p_lev_kp1 = vert_coord_calc_mg_lev(k+1, ref_ps%d(i,j))
+              pro%mg %d(i,j,k) = p
+              pro%gz %d(i,j,k) = rd * mars_t0 * log(mars_ps0 / max(p, 1.0e-6_r8))
+              pro%ad %d(i,j,k) = rd * mars_t0 / max(p, 1.0e-6_r8)
+              t = mars_t0
+              pro%mpt%d(i,j,k) = dry_potential_temperature(t, p) * (p_lev_kp1 - p_lev_k)
+            end do
+          end do
+        end do
+      case default
+        call log_error('Unknown planet for pgf_ptb reference profile!')
+      end select
+
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
           do i = mesh%half_ids, mesh%half_ide

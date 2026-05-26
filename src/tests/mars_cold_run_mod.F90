@@ -57,12 +57,12 @@ contains
       do j = mesh%full_jds, mesh%full_jde
         do i = mesh%full_ids, mesh%full_ide
           mgs%d(i,j) = ps0 * exp(-gzs%d(i,j) / (rd * t0))
-          phs%d(i,j) = mgs%d(i,j)
         end do
       end do
       ! Scale mgs to get area-weighted mean value 701 hPa.
       mgs%d = mgs%d * ps0 / mgs%sum(area_wgt=.true.)
       call fill_halo(mgs)
+      call phs%copy(mgs)
 
       call calc_mg(block, block%dstate(1))
 
