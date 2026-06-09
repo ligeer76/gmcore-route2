@@ -202,10 +202,10 @@ contains
         call funcd(astar, downir, rhouch(i), scond(i,1), stemp(i,1), ps(i), t2, &
                    t(i,nlev), qbot, h2oice_sfc(i), npcflag(i), fh, df)
         if (fl == 0) then
-          tg = t1
+          tg(i) = t1
           done = .true.
         else if (fh == 0) then
-          tg = t2
+          tg(i) = t2
           done = .true.
         else if (fl < 0) then
           tl = t1
