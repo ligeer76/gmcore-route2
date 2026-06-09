@@ -180,6 +180,7 @@ module dynamics_types_mod
     type(latlon_field3d_type) p_ptb
     type(latlon_field3d_type) gz_ptb
     type(latlon_field3d_type) dp_ptb
+    type(latlon_field3d_type) dmg_ptb
     type(latlon_field3d_type) ad_ptb
     ! Nonhydrostatic variables
     type(latlon_field3d_type) u_lev_lon
@@ -1458,7 +1459,7 @@ contains
         field           =this%gz_ptb                                         )
       call append_field(this%fields                                          , &
         name            ='dp_ptb'                                            , &
-        long_name       ='Perturbation of dry-air weight'                    , &
+        long_name       ='Perturbation of pressure depth'                    , &
         units           ='Pa'                                                , &
         loc             ='cell'                                              , &
         mesh            =mesh                                                , &
@@ -1466,6 +1467,16 @@ contains
         output          =''                                                  , &
         restart         =.false.                                             , &
         field           =this%dp_ptb                                         )
+      call append_field(this%fields                                          , &
+        name            ='dmg_ptb'                                           , &
+        long_name       ='Perturbation of dry-air weight'                    , &
+        units           ='Pa'                                                , &
+        loc             ='cell'                                              , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          =''                                                  , &
+        restart         =.false.                                             , &
+        field           =this%dmg_ptb                                        )
       call append_field(this%fields                                          , &
         name            ='ad_ptb'                                            , &
         long_name       ='Perturbation of specific density of dry-air'       , &

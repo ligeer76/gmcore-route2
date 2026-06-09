@@ -9,11 +9,12 @@
 ! Description:
 !
 !   This module implements horizontal pressure gradient force (PGF) by using
-!   reference profiles to get perturbed quantities.
+!   reference state to get perturbed quantities.
 !
 ! History:
 !
 !   20230821: Initial creation.
+!   20260604: Revise dp_ptb to follow WRF formula.
 !
 ! Authors:
 !
@@ -44,7 +45,7 @@ module pgf_ptb_mod
     type(latlon_field3d_type) gz
     type(latlon_field3d_type) gz_lev
     type(latlon_field3d_type) ad ! 1 / rhod
-    type(latlon_field3d_type) mpt
+    type(latlon_field3d_type) dmg
     type(latlon_field3d_type) dmgdx
     type(latlon_field3d_type) dmgdy
   contains
@@ -92,15 +93,14 @@ contains
         do k = mesh%full_kds, mesh%full_kde
           do j = mesh%full_jds, mesh%full_jde + merge(0, 1, mesh%has_north_pole())
             do i = mesh%full_ids, mesh%full_ide + 1
-              p = vert_coord_calc_mg(k, ref_ps%d(i,j)) / 100
+              p         = vert_coord_calc_mg    (k  , ref_ps%d(i,j)) / 100 ! hPa
+              p_lev_k   = vert_coord_calc_mg_lev(k  , ref_ps%d(i,j)) ! Pa
+              p_lev_kp1 = vert_coord_calc_mg_lev(k+1, ref_ps%d(i,j)) ! Pa
               t = p * (a + b * p**c)
               pro%mg %d(i,j,k) = p * 100
+              pro%dmg%d(i,j,k) = p_lev_kp1 - p_lev_k
               pro%gz %d(i,j,k) = -rd * (a * (p - ps0) + b / (1 + c) * (p**(1 + c) - ps0**(1 + c)))
               pro%ad %d(i,j,k) = rd * t / (p * 100)
-              pro%mpt%d(i,j,k) = dry_potential_temperature(t, pro%mg%d(i,j,k)) * ( &
-                vert_coord_calc_mg_lev(k+1, ref_ps%d(i,j)) - &
-                vert_coord_calc_mg_lev(k  , ref_ps%d(i,j))   &
-              )
             end do
           end do
         end do
@@ -116,14 +116,13 @@ contains
         do k = mesh%full_kds, mesh%full_kde
           do j = mesh%full_jds, mesh%full_jde + merge(0, 1, mesh%has_north_pole())
             do i = mesh%full_ids, mesh%full_ide + 1
-              p = vert_coord_calc_mg(k, ref_ps%d(i,j))  ! Pa
+              p         = vert_coord_calc_mg    (k  , ref_ps%d(i,j)) ! Pa
               p_lev_k   = vert_coord_calc_mg_lev(k  , ref_ps%d(i,j))
               p_lev_kp1 = vert_coord_calc_mg_lev(k+1, ref_ps%d(i,j))
               pro%mg %d(i,j,k) = p
+              pro%dmg%d(i,j,k) = p_lev_kp1 - p_lev_k
               pro%gz %d(i,j,k) = rd * mars_t0 * log(mars_ps0 / max(p, 1.0e-6_r8))
               pro%ad %d(i,j,k) = rd * mars_t0 / max(p, 1.0e-6_r8)
-              t = mars_t0
-              pro%mpt%d(i,j,k) = dry_potential_temperature(t, p) * (p_lev_kp1 - p_lev_k)
             end do
           end do
         end do
@@ -168,10 +167,11 @@ contains
     associate (mesh   => block%mesh            , &
                pro    => ref_profiles(block%id), & ! in
                qm     => tracers(block%id)%qm  , & ! in
-               ad_ptb => block%aux%ad_ptb      , & ! in
-               p_ptb  => block%aux%p_ptb       , & ! in
-               gz_ptb => block%aux%gz_ptb      , & ! in
-               dp_ptb => block%aux%dp_ptb      , & ! in
+               ad_ptb => block%aux%ad_ptb      , & ! out
+               p_ptb  => block%aux%p_ptb       , & ! out
+               gz_ptb => block%aux%gz_ptb      , & ! out
+               dp_ptb => block%aux%dp_ptb      , & ! out
+               dmg_ptb=> block%aux%dmg_ptb     , & ! out
                dmg    => dstate%dmg            , & ! in
                p      => dstate%p              , & ! in
                p_lev  => dstate%p_lev          , & ! in
@@ -182,10 +182,11 @@ contains
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%full_jds, mesh%full_jde + merge(0, 1, mesh%has_north_pole())
         do i = mesh%full_ids, mesh%full_ide + 1
-          p_ptb %d(i,j,k) = p %d(i,j,k) - pro%mg%d(i,j,k)
-          gz_ptb%d(i,j,k) = gz%d(i,j,k) - pro%gz%d(i,j,k)
-          dp_ptb%d(i,j,k) = (p_lev%d(i,j,k+1) - p_lev%d(i,j,k)) - dmg%d(i,j,k)
-          ad_ptb%d(i,j,k) = 1.0_r8 / rhod%d(i,j,k) - pro%ad%d(i,j,k)
+          p_ptb  %d(i,j,k) = p %d(i,j,k) - pro%mg%d(i,j,k)
+          gz_ptb %d(i,j,k) = gz%d(i,j,k) - pro%gz%d(i,j,k)
+          dp_ptb %d(i,j,k) = (p_lev%d(i,j,k+1) - p_lev%d(i,j,k)) - pro%dmg%d(i,j,k)
+          dmg_ptb%d(i,j,k) = dmg%d(i,j,k) - pro%dmg%d(i,j,k)
+          ad_ptb %d(i,j,k) = 1.0_r8 / rhod%d(i,j,k) - pro%ad%d(i,j,k)
         end do
       end do
     end do
@@ -197,7 +198,8 @@ contains
           tmp2 = 0.5_r8 * (1.0_r8 / rhod%d(i,j,k) + 1.0_r8 / rhod%d(i+1,j,k)) * &
                  (p_ptb%d(i+1,j,k) - p_ptb%d(i,j,k)) / mesh%de_lon(j)
           tmp3 = (gz_ptb%d(i+1,j,k) - gz_ptb%d(i,j,k)) / mesh%de_lon(j)
-          tmp4 = 0.5_r8 * (dp_ptb%d(i,j,k) / dmg%d(i,j,k) + dp_ptb%d(i+1,j,k) / dmg%d(i+1,j,k)) * &
+          tmp4 = 0.5_r8 * ((dp_ptb%d(i  ,j,k) - dmg_ptb%d(i  ,j,k)) / dmg%d(i  ,j,k)  + &
+                           (dp_ptb%d(i+1,j,k) - dmg_ptb%d(i+1,j,k)) / dmg%d(i+1,j,k)) * &
                  (gz%d(i+1,j,k) - gz%d(i,j,k)) / mesh%de_lon(j)
           tmp = -(tmp1 + tmp2 + tmp3 + tmp4) / L
           dudt%d(i,j,k) = dudt%d(i,j,k) + tmp
@@ -213,7 +215,8 @@ contains
           tmp2 = 0.5_r8 * (1.0_r8 / rhod%d(i,j,k) + 1.0_r8 / rhod%d(i,j+1,k)) * &
                  (p_ptb%d(i,j+1,k) - p_ptb%d(i,j,k)) / mesh%de_lat(j)
           tmp3 = (gz_ptb%d(i,j+1,k) - gz_ptb%d(i,j,k)) / mesh%de_lat(j)
-          tmp4 = 0.5_r8 * (dp_ptb%d(i,j,k) / dmg%d(i,j,k) + dp_ptb%d(i,j+1,k) / dmg%d(i,j+1,k)) * &
+          tmp4 = 0.5_r8 * ((dp_ptb%d(i,j  ,k) - dmg_ptb%d(i,j  ,k)) / dmg%d(i,j  ,k)  + &
+                           (dp_ptb%d(i,j+1,k) - dmg_ptb%d(i,j+1,k)) / dmg%d(i,j+1,k)) * &
                  (gz%d(i,j+1,k) - gz%d(i,j,k)) / mesh%de_lat(j)
           tmp = -(tmp1 + tmp2 + tmp3 + tmp4) / L
           dvdt%d(i,j,k) = dvdt%d(i,j,k) + tmp
@@ -259,18 +262,18 @@ contains
     units     = 'kg-1 m3'
     call this%ad%init(name, long_name, units, 'cell', mesh, halo)
 
-    name      = 'ref_pro_mpt'
-    long_name = 'Reference mass weighted potential temperature'
-    units     = 'K'
-    call this%mpt%init(name, long_name, units, 'cell', mesh, halo)
+    name      = 'ref_pro_dmg'
+    long_name = 'Reference dry-air weight'
+    units     = 'Pa m-2 s-1'
+    call this%dmg%init(name, long_name, units, 'cell', mesh, halo)
 
     name      = 'ref_pro_dmgdx'
-    long_name = 'Reference dry-air mass flux zonal gradient'
+    long_name = 'Reference dry-air weight zonal gradient'
     units     = 'Pa m-2 s-1'
     call this%dmgdx%init(name, long_name, units, 'lon', mesh, halo)
 
     name      = 'ref_pro_dmgdy'
-    long_name = 'Reference dry-air mass flux meridional gradient'
+    long_name = 'Reference dry-air weight meridional gradient'
     units     = 'Pa m-2 s-1'
     call this%dmgdy%init(name, long_name, units, 'lat', mesh, halo)
 
@@ -284,7 +287,7 @@ contains
     call this%gz    %clear()
     call this%gz_lev%clear()
     call this%ad    %clear()
-    call this%mpt   %clear()
+    call this%dmg   %clear()
     call this%dmgdx %clear()
     call this%dmgdy %clear()
 
