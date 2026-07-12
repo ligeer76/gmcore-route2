@@ -13,7 +13,7 @@
 module gomars_v1_namelist_mod
 
   use flogger
-  use process_mod, only: proc
+  use physics_parallel_mod
   use gomars_v1_const_mod
 
   implicit none

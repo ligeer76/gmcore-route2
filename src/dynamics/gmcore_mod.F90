@@ -185,7 +185,7 @@ contains
 
     integer iblk
 
-    call physics_init_stage2(namelist_path)
+    call physics_init_stage2(namelist_path, proc%comm_model)
     call pgf_init()
     call interp_init()
     call operators_init()

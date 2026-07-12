@@ -17,7 +17,6 @@ module gomars_v1_driver_mod
   use formula_mod
   use namelist_mod, only: restart, ptop
   use physics_parallel_mod
-  use process_mod, only: proc
   use gomars_v1_namelist_mod
   use gomars_v1_objects_mod
   use gomars_v1_output_mod
@@ -158,8 +157,8 @@ contains
     if (allocated(objects)) then
       associate (mesh => objects(1)%mesh, state => objects(1)%state)
       ! Surface albedo
-      call fiona_open_dataset('alb', file_path=trim(data_root)//'/mgs_albedo.nc', mpi_comm=proc%comm_model)
-      ! call fiona_open_dataset('alb', file_path=trim(data_root)//'/osu_alb_6x5_2011.nc', mpi_comm=proc%comm_model)
+      call fiona_open_dataset('alb', file_path=trim(data_root)//'/mgs_albedo.nc', mpi_comm=proc%comm)
+      ! call fiona_open_dataset('alb', file_path=trim(data_root)//'/osu_alb_6x5_2011.nc', mpi_comm=proc%comm)
       call fiona_set_dim('alb', 'lon', span=[0, 360], cyclic=.true.)
       call fiona_set_dim('alb', 'lat', span=[-90, 90])
       call fiona_start_input('alb')
@@ -169,12 +168,12 @@ contains
       ! call fiona_input_range('alb', 'alb', dat, coord_range_1=[mesh%min_lon, mesh%max_lon], coord_range_2=[mesh%min_lat, mesh%max_lat])
       call fiona_end_input('alb')
       call latlon_interp_bilinear_column(lon, lat, dat, mesh%lon, mesh%lat, state%alsp)
-      call physics_pole_sum(mesh%lat, state%alsp)
+      call physics_pole_avg(mesh, state%alsp)
       deallocate(lon, lat, dat)
 
       ! Surface thermal inertia
-      call fiona_open_dataset('zin', file_path=trim(data_root)//'/osu_zin_6x5_2011.nc', mpi_comm=proc%comm_model)
-      ! call fiona_open_dataset('zin', file_path=trim(data_root)//'/nasa_zin_2011.nc', mpi_comm=proc%comm_model)
+      call fiona_open_dataset('zin', file_path=trim(data_root)//'/osu_zin_6x5_2011.nc', mpi_comm=proc%comm)
+      ! call fiona_open_dataset('zin', file_path=trim(data_root)//'/nasa_zin_2011.nc', mpi_comm=proc%comm)
       call fiona_set_dim('zin', 'lon', span=[0, 360], cyclic=.true.)
       call fiona_set_dim('zin', 'lat', span=[-90, 90])
       call fiona_start_input('zin')
@@ -186,11 +185,11 @@ contains
       do k = 2, nsoil
         state%zin(:,k) = state%zin(:,1)
       end do
-      call physics_pole_sum(mesh%lat, state%zin)
+      call physics_pole_avg(mesh, state%zin)
       deallocate(lon, lat, dat)
 
       ! Flag of northern polar cap of water ice
-      call fiona_open_dataset('npcflag', file_path=trim(data_root)//'/npcflag_osu_550.nc', mpi_comm=proc%comm_model)
+      call fiona_open_dataset('npcflag', file_path=trim(data_root)//'/npcflag_osu_550.nc', mpi_comm=proc%comm)
       call fiona_set_dim('npcflag', 'lon', span=[0, 360], cyclic=.true.)
       call fiona_set_dim('npcflag', 'lat', span=[-90, 90])
       call fiona_start_input('npcflag')
@@ -206,7 +205,7 @@ contains
       deallocate(lon, lat, dat, col)
 
       ! Flag of GRS ground ice
-      call fiona_open_dataset('gnd_ice', file_path=trim(data_root)//'/gnd_ice_map.nc', mpi_comm=proc%comm_model)
+      call fiona_open_dataset('gnd_ice', file_path=trim(data_root)//'/gnd_ice_map.nc', mpi_comm=proc%comm)
       call fiona_set_dim('gnd_ice', 'lon', span=[0, 360], cyclic=.true.)
       call fiona_set_dim('gnd_ice', 'lat', span=[-90, 90])
       call fiona_start_input('gnd_ice')
@@ -226,7 +225,7 @@ contains
       deallocate(lon, lat, dat, col)
 
       ! Zonal averaged ground temperature for cold run
-      call fiona_open_dataset('zavgtg', file_path=trim(data_root)//'/nasa_zavgtg.nc', mpi_comm=proc%comm_model)
+      call fiona_open_dataset('zavgtg', file_path=trim(data_root)//'/nasa_zavgtg.nc', mpi_comm=proc%comm)
       call fiona_set_dim('zavgtg', 'lon', span=[0, 360], cyclic=.true.)
       call fiona_set_dim('zavgtg', 'lat', span=[-90, 90])
       call fiona_start_input('zavgtg')
@@ -235,7 +234,7 @@ contains
       call fiona_input_range('zavgtg', 'zavgtg', dat, coord_range_1=[mesh%min_lon, mesh%max_lon], coord_range_2=[mesh%min_lat, mesh%max_lat])
       call fiona_end_input('zavgtg')
       call latlon_interp_bilinear_column(lon, lat, dat, mesh%lon, mesh%lat, state%zavgtg)
-      call physics_pole_sum(mesh%lat, state%zavgtg)
+      call physics_pole_avg(mesh, state%zavgtg)
       deallocate(lon, lat, dat)
       end associate
     end if

@@ -19,8 +19,9 @@ module physics_mod
   use tracer_mod
   use operators_mod
   use physics_types_mod
+  use physics_parallel_mod
   use dp_coupling_mod
-  use latlon_parallel_mod
+  use latlon_parallel_mod, only: wait_halo, fill_halo
   use simple_physics_driver_mod, simple_objects => objects
 #ifdef HAS_CAM
   use cam_physics_driver_mod, cam_objects => objects
@@ -37,7 +38,6 @@ module physics_mod
   public physics_init_stage3
   public physics_run
   public physics_update_after_dynamics
-  public physics_update_after_rk_substep
   public physics_update_after_physics
   public physics_add_tend_in_rk_substep
   public physics_final
@@ -62,9 +62,10 @@ contains
 
   end subroutine physics_init_stage1
 
-  subroutine physics_init_stage2(namelist_path)
+  subroutine physics_init_stage2(namelist_path, comm)
 
     character(*), intent(in) :: namelist_path
+    integer, intent(in) :: comm
 
     integer nblk, iblk, icol, i, j
     integer , allocatable :: ncol(:)
@@ -123,6 +124,8 @@ contains
       end associate
     end do
     deallocate(ncol, gid, lon, lat, area)
+
+    call physics_parallel_init(comm, mesh(1))
 
     select case (physics_suite)
     case ('simple_physics:v6', 'simple_physics:kessler')
@@ -419,45 +422,6 @@ contains
     call perf_stop('physics_add_tend_in_rk_substep')
 
   end subroutine physics_add_tend_in_rk_substep
-
-  subroutine physics_update_after_rk_substep(block, dstate, dt, pass)
-
-    type(block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
-    real(r8), intent(in) :: dt
-    integer, intent(in) :: pass
-
-    if (physics_suite == 'N/A') return
-
-    call perf_start('physics_update_after_rk_substep')
-
-    select case (pdc_type)
-    case (2)
-      select case (pass)
-      case (backward_pass)
-        call physics_update_uv (block, dstate, dt)
-      case (forward_pass)
-        call physics_update_mgs(block, dstate, dt)
-        call physics_update_pt (block, dstate, dt)
-        call physics_update_q  (block, dstate, dt)
-      end select
-    case (12)
-      select case (pass)
-      case (forward_pass)
-        call physics_update_pt (block, dstate, dt)
-      end select
-    case (32)
-      select case (pass)
-      case (forward_pass)
-        call physics_update_pt (block, dstate, dt)
-      case (backward_pass)
-        call physics_update_uv (block, dstate, dt)
-      end select
-    end select
-
-    call perf_stop('physics_update_after_rk_substep')
-
-  end subroutine physics_update_after_rk_substep
 
   subroutine physics_update_after_physics(block, itime, dt)
 

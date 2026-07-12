@@ -43,6 +43,10 @@ module physics_mesh_mod
     real(r8), allocatable, dimension(:) :: sin_lat
     real(r8), allocatable, dimension(:) :: cos_lat
     integer , allocatable, dimension(:) :: gid  ! Global column ID
+    integer :: ncol_south_pole = 0
+    integer :: ncol_north_pole = 0
+    logical , allocatable, dimension(:) :: is_south_pole
+    logical , allocatable, dimension(:) :: is_north_pole
   contains
     procedure :: init => physics_mesh_init
     procedure :: clear => physics_mesh_clear
@@ -81,12 +85,16 @@ contains
     allocate(this%sin_lat(ncol  )); this%sin_lat = sin(lat)
     allocate(this%cos_lat(ncol  )); this%cos_lat = cos(lat)
     allocate(this%gid    (ncol  )); this%gid     = gid
+    allocate(this%is_south_pole(ncol)); this%is_south_pole = .false.
+    allocate(this%is_north_pole(ncol)); this%is_north_pole = .false.
     if (present(ptop)) this%ptop = ptop
     if (present(ztop)) this%ztop = ztop
 
     ! Ensure cos_lat is zero at the poles.
     do i = 1, ncol
       if (abs(abs(this%lat(i)) - pi05) < 1.0e-16) this%cos_lat(i) = 0
+      if (abs(this%lat(i) + pi05) < 1.0e-16) this%is_south_pole(i) = .true.
+      if (abs(this%lat(i) - pi05) < 1.0e-16) this%is_north_pole(i) = .true.
     end do
 
     this%min_lon = min_lon
@@ -102,6 +110,8 @@ contains
 
     this%ncol = 0
     this%nlev = 0
+    this%ncol_south_pole = 0
+    this%ncol_north_pole = 0
     if (allocated(this%lon    )) deallocate(this%lon    )
     if (allocated(this%lat    )) deallocate(this%lat    )
     if (allocated(this%lev    )) deallocate(this%lev    )
@@ -111,6 +121,8 @@ contains
     if (allocated(this%sin_lat)) deallocate(this%sin_lat)
     if (allocated(this%cos_lat)) deallocate(this%cos_lat)
     if (allocated(this%gid    )) deallocate(this%gid    )
+    if (allocated(this%is_south_pole)) deallocate(this%is_south_pole)
+    if (allocated(this%is_north_pole)) deallocate(this%is_north_pole)
 
   end subroutine physics_mesh_clear
 
