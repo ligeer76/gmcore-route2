@@ -311,8 +311,6 @@ contains
     end if
     end associate
 
-    ! call physics_update_after_rk_substep(block, new_dstate, dt, pass)
-
   end subroutine update_state
 
   subroutine rk2(space_operators, block, old, new, dt)

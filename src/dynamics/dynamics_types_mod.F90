@@ -9,6 +9,7 @@
 
 module dynamics_types_mod
 
+  use flogger
   use container
   use const_mod
   use namelist_mod
@@ -694,7 +695,8 @@ contains
     class(dtend_type), intent(inout) :: this
     integer, intent(in) :: pass
 
-    if (pass == forward_pass) then
+    select case (pass)
+    case (forward_pass)
       this%dudt%d = 0
       this%dvdt%d = 0
 
@@ -703,7 +705,13 @@ contains
       this%update_gz  = .false.
       this%update_pt  = .false.
       this%update_mgs = .false.
-    end if
+    case (backward_pass)
+      this%update_gz  = .false.
+      this%update_pt  = .false.
+      this%update_mgs = .false.
+    case default
+      call log_error('Unsupportted branch!', __FILE__, __LINE__)
+    end select
 
   end subroutine dtend_reset_flags
 
