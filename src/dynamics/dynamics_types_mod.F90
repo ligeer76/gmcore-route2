@@ -764,6 +764,7 @@ contains
       loc               ='cell'                                              , &
       mesh              =filter_mesh                                         , &
       halo              =filter_halo                                         , &
+      halo_diagonal     =.true.                                              , &
       output            ='h0'                                                , &
       restart           =.true.                                              , &
       field             =this%gzs                                            )
@@ -816,6 +817,7 @@ contains
       loc               ='cell'                                              , &
       mesh              =mesh                                                , &
       halo              =halo                                                , &
+      halo_diagonal     =.true.                                              , &
       output            ='h1'                                                , &
       restart           =.true.                                              , &
       field             =this%ref_ps                                         )
@@ -826,6 +828,7 @@ contains
       loc               ='cell'                                              , &
       mesh              =mesh                                                , &
       halo              =halo                                                , &
+      halo_diagonal     =.true.                                              , &
       output            ='h1'                                                , &
       restart           =.true.                                              , &
       field             =this%ref_ps_smth                                    )
@@ -836,6 +839,7 @@ contains
       loc               ='cell'                                              , &
       mesh              =mesh                                                , &
       halo              =halo                                                , &
+      halo_diagonal     =.true.                                              , &
       output            ='h1'                                                , &
       restart           =.true.                                              , &
       field             =this%ref_ps_perb                                    )

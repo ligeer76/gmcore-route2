@@ -39,7 +39,6 @@ module adv_batch_mod
   use latlon_field_types_mod
   use latlon_operators_mod
   use latlon_parallel_mod
-  use vert_coord_mod
 
   implicit none
 

@@ -30,6 +30,7 @@ module math_mod
   public gaussw20, gaussx20
   public is_ge, is_le
   public is_nan
+  public ln_cosh_stable
 
   interface cross_product
     module procedure cross_product_r8
@@ -467,5 +468,17 @@ contains
     res = iand(ishft(ix, -52), 2047_8) == 2047_8 .and. iand(ix, 4503599627370495_8) /= 0_8
 
   end function is_nan_r8
+
+  pure real(r8) function ln_cosh_stable(x) result(res)
+
+    real(r8), intent(in) :: x
+
+    if (x > 20.0_r8) then
+      res = x - log(2.0_r8)
+    else
+      res = log(cosh(x))
+    end if
+
+  end function ln_cosh_stable
 
 end module math_mod

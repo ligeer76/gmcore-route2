@@ -314,7 +314,6 @@ target_sources(gmcore PRIVATE
   src/dynamics/vert_coord/hybrid_coord_ecmwf_mod.F90
   src/dynamics/vert_coord/hybrid_coord_mod.F90
   src/dynamics/vert_coord/hybrid_coord_ncep_mod.F90
-  src/dynamics/vert_coord/hybrid_coord_wrf_mod.F90
   src/dynamics/vert_coord/hybrid_coord_test_mod.F90
   src/dynamics/vert_coord/mars_vert_coord_mod.F90
   src/dynamics/vert_coord/sigma_coord_mod.F90

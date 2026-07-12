@@ -96,7 +96,12 @@ module namelist_mod
   real(r8)        :: dzmax                    = 4000.0_r8 ! Maximum layer thickness (m)
   real(r8)        :: dzstretch_s              = 1.3_r8    ! Stretching factor for surface layers
   real(r8)        :: dzstretch_u              = 1.1_r8    ! Stretching factor for upper layers
-  real(r8)        :: eta_b                    = 0.2_r8    ! Transition eta for hybrid levels
+
+  ! Parameters for smooth vertical coordinate.
+  integer         :: smooth_ref_ps_cycles     = 1000
+  real(r8)        :: smooth_ref_ps_coef       = 1.0e6_r8
+  real(r8)        :: smooth_beta_b            = 0.1_r8
+  real(r8)        :: smooth_beta_c            = 0.1_r8
 
   ! Parameters for generating hybrid levels from NCEP.
   real(r8)        :: hybrid_coord_ncep_psig   = 0
@@ -267,7 +272,10 @@ module namelist_mod
     dzmax                     , &
     dzstretch_s               , &
     dzstretch_u               , &
-    eta_b                     , &
+    smooth_ref_ps_cycles      , &
+    smooth_ref_ps_coef        , &
+    smooth_beta_b             , &
+    smooth_beta_c             , &
     hybrid_coord_ncep_psig    , &
     hybrid_coord_ncep_ppre    , &
     hybrid_coord_ncep_dpbot   , &
@@ -462,6 +470,12 @@ contains
       write(*, *) 'ideal_dry_core         = ', to_str(ideal_dry_core)
       write(*, *) 'vert_coord_scheme      = ', trim(vert_coord_scheme)
       write(*, *) 'vert_coord_template    = ', trim(vert_coord_template)
+    if (vert_coord_scheme == 'smooth') then
+      write(*, *) 'smooth_ref_ps_cycles   = ', to_str(smooth_ref_ps_cycles)
+      write(*, *) 'smooth_ref_ps_coef     = ', smooth_ref_ps_coef
+      write(*, *) 'smooth_beta_b          = ', smooth_beta_b
+      write(*, *) 'smooth_beta_c          = ', smooth_beta_c
+    end if
       write(*, *) 'ptop                   = ', ptop
       write(*, *) 'hybrid_coord_p0        = ', to_str(hybrid_coord_p0, 2)
       write(*, *) 'dt_dyn                 = ', to_str(dt_dyn , 2)
@@ -578,6 +592,13 @@ contains
 
     call fiona_add_att(tag, 'planet', planet)
     call fiona_add_att(tag, 'nonhydrostatic', nonhydrostatic)
+    call fiona_add_att(tag, 'vert_coord_scheme', vert_coord_scheme)
+    if (vert_coord_scheme == 'smooth') then
+      call fiona_add_att(tag, 'smooth_ref_ps_cycles', smooth_ref_ps_cycles)
+      call fiona_add_att(tag, 'smooth_ref_ps_coef', smooth_ref_ps_coef)
+      call fiona_add_att(tag, 'smooth_beta_b', smooth_beta_b)
+      call fiona_add_att(tag, 'smooth_beta_c', smooth_beta_c)
+    end if
     call fiona_add_att(tag, 'case_name', case_name)
     call fiona_add_att(tag, 'time_scheme', time_scheme)
     call fiona_add_att(tag, 'dt_dyn', dt_dyn / time_scale)
