@@ -234,7 +234,7 @@ contains
         end do
       end if
       call div_operator(fx, fy, df)
-      call filter_run(block%small_filter, df)
+      call filter_run(block%big_filter, df)
       call f%sub(df)
       end associate
     case ('lon')
@@ -277,7 +277,7 @@ contains
         end do
       end if
       call div_operator(fx, fy, df)
-      call filter_run(block%small_filter, df)
+      call filter_run(block%big_filter, df)
       call f%sub(df)
       end associate
     case ('lat')
@@ -320,7 +320,7 @@ contains
         end do
       end if
       call div_operator(fx, fy, df)
-      call filter_run(block%small_filter, df)
+      call filter_run(block%big_filter, df)
       call f%sub(df)
       end associate
     case ('lev')
@@ -363,7 +363,7 @@ contains
         end do
       end if
       call div_operator(fx, fy, df)
-      call filter_run(block%small_filter, df)
+      call filter_run(block%big_filter, df)
       if (f%name == 'gz_lev') df%d(:,:,mesh%half_kde) = 0
       call f%sub(df)
       end associate
