@@ -102,6 +102,8 @@ contains
       call interp_pv                      (blocks(iblk), blocks(iblk)%dstate(itime), dt, total_substeps)
       if (baroclinic .and. (hydrostatic .or. init_hydrostatic_gz)) then
         call calc_gz                      (blocks(iblk), blocks(iblk)%dstate(itime))
+        call fill_halo(blocks(iblk)%dstate(itime)%gz_lev)
+        call fill_halo(blocks(iblk)%dstate(itime)%gz    )
       end if
       if (baroclinic    ) call calc_rhod  (blocks(iblk), blocks(iblk)%dstate(itime))
     end do
