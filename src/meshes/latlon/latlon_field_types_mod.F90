@@ -444,11 +444,11 @@ contains
       local_buffer = this%d(is:ie,js:je)
     end if
 #ifdef CHECK_PARALLEL
+    allocate(root_is(0:proc%np_model-1))
+    allocate(root_ie(0:proc%np_model-1))
+    allocate(root_js(0:proc%np_model-1))
+    allocate(root_je(0:proc%np_model-1))
     if (proc%is_root()) then
-      allocate(root_is(0:proc%np_model-1))
-      allocate(root_ie(0:proc%np_model-1))
-      allocate(root_js(0:proc%np_model-1))
-      allocate(root_je(0:proc%np_model-1))
       nlon = merge(global_mesh%full_nlon, global_mesh%half_nlon, this%full_lon)
       nlat = merge(global_mesh%full_nlat, global_mesh%half_nlat, this%full_lat)
       allocate(root_buffer(nlon,nlat))
@@ -475,12 +475,12 @@ contains
         call MPI_TYPE_FREE(subarray_type, ierr)
       end do
     end if
+    deallocate(root_is)
+    deallocate(root_ie)
+    deallocate(root_js)
+    deallocate(root_je)
     if (proc%is_root()) then
       res = sum(root_buffer)
-      deallocate(root_is)
-      deallocate(root_ie)
-      deallocate(root_js)
-      deallocate(root_je)
       deallocate(root_buffer)
     end if
     call MPI_BCAST(res, 1, MPI_DOUBLE, 0, proc%comm_model, ierr)
