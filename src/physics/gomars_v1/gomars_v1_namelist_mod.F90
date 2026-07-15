@@ -30,6 +30,12 @@ module gomars_v1_namelist_mod
   logical  :: albfeed          = .false.
   logical  :: latent_heat      = .false.
 
+  character(30) :: zin_file    = 'osu_zin_6x5_2011.nc'
+
+  ! CO2 phase change relaxation time (s), 0 disables
+  real(r8) :: co2_relax_time   = 0.0_r8
+  ! Surface CO2 condensation relaxation time (s), 0 uses co2_relax_time
+  real(r8) :: co2_relax_time_sfc = 0.0_r8
   ! Rayleigh damping relaxation time in days
   real(r8) :: trefr            = 0.5_r8
 
@@ -66,6 +72,8 @@ module gomars_v1_namelist_mod
     active_water             , &
     albfeed                  , &
     latent_heat              , &
+    zin_file                 , &
+    co2_relax_time           , &
     trefr                    , &
     use_ddl                  , &
     alpha_d                  , &

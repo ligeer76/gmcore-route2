@@ -12,7 +12,7 @@ module latlon_topo_mod
   use const_mod
   use namelist_mod
   use topo_reader_mod
-  use block_mod
+  use latlon_block_mod
   use latlon_parallel_mod
   use latlon_field_types_mod
   use latlon_operators_mod
@@ -87,7 +87,7 @@ contains
 
   subroutine latlon_topo_regrid(block)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
 
     real(r8) min_lon, max_lon, min_lat, max_lat
     real(r8) lon1, lon2, lat1, lat2, pole_gzs, pole_std, pole_lnd
@@ -140,7 +140,7 @@ contains
 
   subroutine latlon_topo_smooth(block)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
 
     real(r8) tmp
 
@@ -185,7 +185,7 @@ contains
 
   subroutine zs_zonal_filter(block, gzs, dzsdx, dzsdy)
 
-    type(block_type), intent(in) :: block
+    type(latlon_block_type), intent(in) :: block
     type(latlon_field2d_type), intent(inout) :: gzs
     type(latlon_field2d_type), intent(inout) :: dzsdx
     type(latlon_field2d_type), intent(inout) :: dzsdy
@@ -204,7 +204,7 @@ contains
 
   subroutine zs_grad_filter(block, lnd, gzs, dzsdx, dzsdy)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     type(latlon_field2d_type), intent(in) :: lnd
     type(latlon_field2d_type), intent(inout) :: gzs
     type(latlon_field2d_type), intent(inout) :: dzsdx

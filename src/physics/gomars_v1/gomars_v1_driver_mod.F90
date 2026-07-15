@@ -172,8 +172,7 @@ contains
       deallocate(lon, lat, dat)
 
       ! Surface thermal inertia
-      call fiona_open_dataset('zin', file_path=trim(data_root)//'/osu_zin_6x5_2011.nc', mpi_comm=proc%comm)
-      ! call fiona_open_dataset('zin', file_path=trim(data_root)//'/nasa_zin_2011.nc', mpi_comm=proc%comm)
+      call fiona_open_dataset('zin', file_path=trim(data_root)//'/'//trim(zin_file), mpi_comm=proc%comm)
       call fiona_set_dim('zin', 'lon', span=[0, 360], cyclic=.true.)
       call fiona_set_dim('zin', 'lat', span=[-90, 90])
       call fiona_start_input('zin')

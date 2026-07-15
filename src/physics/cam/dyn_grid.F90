@@ -10,8 +10,8 @@ module dyn_grid
   use flogger
   use string
   use const_mod           , only: p0
-  use block_mod           , only: blocks, global_mesh
-  use process_mod         , only: proc
+  use latlon_block_mod    , only: blocks, global_mesh
+  use latlon_process_mod  , only: proc
   use vert_coord_mod      , only: vert_coord_calc_mg, vert_coord_calc_mg_lev, nlevp
 
   implicit none

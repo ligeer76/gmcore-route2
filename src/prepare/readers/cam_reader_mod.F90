@@ -5,7 +5,7 @@ module cam_reader_mod
   use const_mod
   use namelist_mod
   use formula_mod
-  use process_mod
+  use latlon_process_mod
 
   implicit none
 

@@ -141,7 +141,7 @@ contains
     logical done
     real(r8) tsat, emg15, emgout, downir, astar
     real(r8) tl, th, fl, fh, f, df, dx_old, dx, tmp
-    real(r8) fcdn, tgp, qflx, qsat, qbot
+    real(r8) fcdn, tgp, qflx, qsat, qbot, relax, tg_pre, co2ice_old
     real(r8) flux(nsoil+1), a(nsoil), b(nsoil), c(nsoil), d(nsoil)
 
     associate (mesh         => state%mesh        , &
@@ -168,6 +168,14 @@ contains
                h2osub_sfc   => state%h2osub_sfc  , & ! in
                h2oice_sfc   => state%h2oice_sfc  , & ! in
                dpsdt        => tend %dpsdt       )   ! out
+    ! Relaxation factor for CO2 surface condensation
+    if (co2_relax_time_sfc > 0) then
+      relax = min(1.0_r8, dt / co2_relax_time_sfc)
+    else if (co2_relax_time > 0) then
+      relax = min(1.0_r8, dt / co2_relax_time)
+    else
+      relax = 1.0_r8
+    end if
     do i = 1, mesh%ncol
       ! ------------------------------------------------------------------------
       ! Set exchange of heat between surface and air.
@@ -280,6 +288,7 @@ contains
         end if
 
         if (tg(i) < tsat) then
+          tg_pre = tg(i)
           tg(i)  = tsat
           emg15  = eg15gnd
           emgout = egognd
@@ -289,8 +298,9 @@ contains
 
           ! Check if there is any CO2 ice accumulation.
           if (tgp < 0) then
-            dpsdt     (i) =  tgp / dt * g
-            co2ice_sfc(i) = -tgp
+            dpsdt     (i) =  relax * tgp / dt * g
+            co2ice_sfc(i) = -relax * tgp
+            tg        (i) = tg_pre + relax * (tsat - tg_pre)
           else
             dpsdt     (i) = 0
             co2ice_sfc(i) = 0
@@ -336,8 +346,9 @@ contains
 
         ! Check if there is still CO2 ice left.
         if (tgp < 0) then
-          dpsdt     (i) = (co2ice_sfc(i) + tgp) / dt * g
-          co2ice_sfc(i) = -tgp
+          co2ice_old = co2ice_sfc(i)
+          dpsdt     (i) = relax * (co2ice_old + tgp) / dt * g
+          co2ice_sfc(i) = (1.0_r8 - relax) * co2ice_old - relax * tgp
         else
           dpsdt     (i) = co2ice_sfc(i) / dt * g
           co2ice_sfc(i) = 0

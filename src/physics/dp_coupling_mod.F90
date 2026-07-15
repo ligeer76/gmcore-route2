@@ -11,7 +11,7 @@ module dp_coupling_mod
 
   use const_mod
   use namelist_mod
-  use block_mod
+  use latlon_block_mod
   use physics_types_mod
   use formula_mod
   use vert_coord_mod
@@ -38,7 +38,7 @@ contains
 
   subroutine dp_coupling_d2p(block, itime)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     integer, intent(in) :: itime
 
     if (physics_suite == 'N/A') return
@@ -66,7 +66,7 @@ contains
 
     subroutine common_d2p(block, itime, tracers, pstate)
 
-      type(block_type), intent(in) :: block
+      type(latlon_block_type), intent(in) :: block
       integer, intent(in) :: itime
       type(tracers_type), intent(in) :: tracers
       class(physics_state_type), intent(inout) :: pstate
@@ -206,7 +206,7 @@ contains
 
   subroutine dp_coupling_p2d(block, itime)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     integer, intent(in) :: itime
 
     integer iblk
@@ -236,7 +236,7 @@ contains
 
     subroutine common_p2d(block, itime, tracers, pstate, ptend)
 
-      type(block_type), intent(inout) :: block
+      type(latlon_block_type), intent(inout) :: block
       integer, intent(in) :: itime
       type(tracers_type), intent(in) :: tracers
       class(physics_state_type), intent(in) :: pstate

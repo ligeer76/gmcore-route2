@@ -5,7 +5,7 @@ module debug_mod
   use const_mod
   use namelist_mod
   use latlon_mesh_mod
-  use block_mod
+  use latlon_block_mod
   use latlon_parallel_mod
   use latlon_field_types_mod
 

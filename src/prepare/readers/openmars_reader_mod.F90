@@ -3,8 +3,8 @@ module openmars_reader_mod
   use fiona
   use flogger
   use const_mod
-  use block_mod
-  use process_mod
+  use latlon_block_mod
+  use latlon_process_mod
 
   implicit none
 

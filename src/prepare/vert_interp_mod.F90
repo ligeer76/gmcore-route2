@@ -2,7 +2,7 @@ module vert_interp_mod
 
   use flogger
   use const_mod
-  use process_mod
+  use latlon_process_mod
 
   implicit none
 

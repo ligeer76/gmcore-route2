@@ -3,7 +3,7 @@ module test_forcing_mod
   use namelist_mod
   use vortex_erosion_test_mod
   use held_suarez_test_mod
-  use block_mod
+  use latlon_block_mod
 
   private
 

@@ -13,7 +13,7 @@ program gmcore_adv_driver
   use flogger
   use namelist_mod
   use gmcore_mod
-  use history_mod
+  use latlon_history_mod
   use latlon_parallel_mod
   use time_mod, old => old_time_idx, new => new_time_idx
   use solid_rotation_test_mod

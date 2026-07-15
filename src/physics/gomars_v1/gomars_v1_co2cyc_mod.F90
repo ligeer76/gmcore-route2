@@ -15,7 +15,7 @@ module gomars_v1_co2cyc_mod
   use formula_mod
   use gomars_v1_const_mod
   use gomars_v1_types_mod
-  use gomars_v1_namelist_mod, only: co2scav
+  use gomars_v1_namelist_mod, only: co2scav, co2_relax_time
   use gomars_v1_tracers_mod
 
   implicit none
@@ -33,7 +33,7 @@ contains
 
     integer i, k, m
     integer k_scavup, k_scavdn
-    real(r8) tsat, tgp, dm(0:nlev), condens
+    real(r8) tsat, tgp, relax, tmp, dm(0:nlev), condens
 
     associate (mesh        => state%mesh       , &
                zin         => state%zin        , & ! in
@@ -51,20 +51,29 @@ contains
     do i = 1, mesh%ncol
       dm = 0
       condens = 0
-      ! ------------------------------------------------------------------------
-      ! Calculate stratospheric condensation.
-      if (tstrat(i) < tsat_strat) then
-        dm     (0) = cpd * (tsat_strat - tstrat(i)) * ptrop / g / xlhtc ! [kg m-2]
-        tstrat (i) = tsat_strat
-        condens    = condens + dm(0) / dt ! 一步到火表吗？
+      ! Relaxation factor: fraction of supersaturation removed per step.
+      ! co2_relax_time=0 disables relaxation (immediate condensation).
+      if (co2_relax_time > 0) then
+        relax = min(1.0_r8, dt / co2_relax_time)
+      else
+        relax = 1.0_r8  ! immediate
       end if
       ! ------------------------------------------------------------------------
-      ! Calculate tropospheric condensation.
+      ! Calculate stratospheric condensation (with relaxation).
+      if (tstrat(i) < tsat_strat) then
+        tmp        = (tsat_strat - tstrat(i)) * relax
+        dm     (0) = cpd * tmp * ptrop / g / xlhtc ! [kg m-2]
+        tstrat (i) = tstrat(i) + tmp
+        condens    = condens + dm(0) / dt
+      end if
+      ! ------------------------------------------------------------------------
+      ! Calculate tropospheric condensation (with relaxation).
       do k = 1, mesh%nlev
         tsat = dewpoint_temperature_mars(p(i,k))
         if (t(i,k) < tsat) then
-          dm(  k) = cpd * (tsat - t(i,k)) * dp(i,k) / g / xlhtc
-          t (i,k) = tsat
+          tmp     = (tsat - t(i,k)) * relax
+          dm(  k) = cpd * tmp * dp(i,k) / g / xlhtc
+          t (i,k) = t(i,k) + tmp
           condens = condens + dm(k) / dt
         end if
       end do
@@ -122,8 +131,8 @@ contains
               if (iMa_dst > 0) qsfc       (i,iMa_dst) = qsfc       (i,iMa_dst) + scaveff * q(i,k,iMa_dst) * dp(i,k) / g
               if (iMa_cor > 0) qsfc       (i,iMa_cor) = qsfc       (i,iMa_cor) + scaveff * q(i,k,iMa_cor) * dp(i,k) / g
               if (iMa_dst > 0) qflx_sfc_dn(i,iMa_dst) = qflx_sfc_dn(i,iMa_dst) + scaveff * q(i,k,iMa_dst) * dp(i,k) / g / dt
-              if (iMa_cor > 0) qflx_sfc_dn(i,iMa_cor) = qflx_sfc_dn(i,iMa_cor) + scaveff * q(i,k,iMa_dst) * dp(i,k) / g / dt
-              if (iMa_cld > 0) qflx_sfc_dn(i,iMa_cld) = qflx_sfc_dn(i,iMa_cld) + scaveff * q(i,k,iMa_dst) * dp(i,k) / g / dt
+              if (iMa_cor > 0) qflx_sfc_dn(i,iMa_cor) = qflx_sfc_dn(i,iMa_cor) + scaveff * q(i,k,iMa_cor) * dp(i,k) / g / dt
+              if (iMa_cld > 0) qflx_sfc_dn(i,iMa_cld) = qflx_sfc_dn(i,iMa_cld) + scaveff * q(i,k,iMa_cld) * dp(i,k) / g / dt
             else
               ! If condensation occurs in a restricted portion, put aerosols in the highest layer unaffected by CO2 condensation.
               do m = 1, naer

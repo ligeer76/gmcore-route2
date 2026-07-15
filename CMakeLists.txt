@@ -284,51 +284,6 @@ endif ()
 add_library(gmcore)
 target_sources(gmcore PRIVATE
   lib/quadpack.f90
-  src/dynamics/adv/adv_batch_mod.F90
-  src/dynamics/adv/adv_mod.F90
-  src/dynamics/adv/ffsl_mod.F90
-  src/dynamics/adv/limiter_mod.F90
-  src/dynamics/adv/ppm_mod.F90
-  src/dynamics/adv/tvd_mod.F90
-  src/dynamics/adv/upwind_mod.F90
-  src/dynamics/adv/weno_mod.F90
-  src/dynamics/damp/damp_mod.F90
-  src/dynamics/damp/div_damp_mod.F90
-  src/dynamics/damp/vor_damp_mod.F90
-  src/dynamics/damp/laplace_damp_mod.F90
-  src/dynamics/damp/smag_damp_mod.F90
-  src/dynamics/dynamics_types_mod.F90
-  src/dynamics/filter_mod.F90
-  src/dynamics/filter_types_mod.F90
-  src/dynamics/gmcore_mod.F90
-  src/dynamics/interp_mod.F90
-  src/dynamics/operators_mod.F90
-  src/dynamics/nh_mod.F90
-  src/dynamics/pgf/pgf_lin97_mod.F90
-  src/dynamics/pgf/pgf_ptb_mod.F90
-  src/dynamics/pgf/pgf_mod.F90
-  src/dynamics/pgf/pgf_swm_mod.F90
-  src/dynamics/time_schemes_mod.F90
-  src/dynamics/tracer_mod.F90
-  src/dynamics/tracer_types_mod.F90
-  src/dynamics/vert_coord/hybrid_coord_ecmwf_mod.F90
-  src/dynamics/vert_coord/hybrid_coord_mod.F90
-  src/dynamics/vert_coord/hybrid_coord_ncep_mod.F90
-  src/dynamics/vert_coord/hybrid_coord_test_mod.F90
-  src/dynamics/vert_coord/mars_vert_coord_mod.F90
-  src/dynamics/vert_coord/sigma_coord_mod.F90
-  src/dynamics/vert_coord/smooth_coord_mod.F90
-  src/dynamics/vert_coord/vert_coord_mod.F90
-  src/meshes/latlon/latlon_mesh_mod.F90
-  src/meshes/latlon/latlon_halo_mod.F90
-  src/meshes/latlon/latlon_field_types_mod.F90
-  src/meshes/latlon/latlon_operators_mod.F90
-  src/meshes/latlon/latlon_parallel_types_mod.F90
-  src/meshes/latlon/latlon_parallel_zonal_mod.F90
-  src/meshes/latlon/latlon_parallel_global_mod.F90
-  src/meshes/latlon/latlon_parallel_mod.F90
-  src/meshes/latlon/latlon_decomp_mod.F90
-  src/meshes/latlon/latlon_interp_mod.F90
   src/physics/dp_coupling_mod.F90
   src/physics/physics_mod.F90
   src/physics/physics_mesh_mod.F90
@@ -343,59 +298,25 @@ target_sources(gmcore PRIVATE
   src/physics/test_forcing_mod.F90
   src/prepare/latlon/latlon_bkg_mod.F90
   src/prepare/latlon/latlon_topo_mod.F90
+  src/prepare/latlon/latlon_ref_mod.F90
   src/prepare/prepare_mod.F90
   src/prepare/readers/era5_reader_mod.F90
   src/prepare/readers/cam_reader_mod.F90
   src/prepare/readers/fnl_reader_mod.F90
   src/prepare/readers/openmars_reader_mod.F90
   src/prepare/readers/topo_reader_mod.F90
-  src/prepare/ref_mod.F90
   src/prepare/vert_interp_mod.F90
-  src/tests/aquaplanet_test_mod.F90
-  src/tests/adv/dcmip12_test_mod.F90
-  src/tests/adv/deform_test_mod.F90
-  src/tests/adv/moving_vortices_test_mod.F90
-  src/tests/adv/solid_rotation_test_mod.F90
-  src/tests/baroclinic_wave_test_mod.F90
-  src/tests/dcmip31_test_mod.F90
-  src/tests/held_suarez_test_mod.F90
-  src/tests/ksp15_test_mod.F90
-  src/tests/mars_cold_run_mod.F90
-  src/tests/mountain_wave_test_mod.F90
-  src/tests/rossby_haurwitz_wave_3d_test_mod.F90
-  src/tests/steady_state_pgf_test_mod.F90
-  src/tests/steady_state_test_mod.F90
-  src/tests/swm/cross_pole_flow_test_mod.F90
-  src/tests/swm/jet_zonal_flow_test_mod.F90
-  src/tests/swm/mountain_zonal_flow_test_mod.F90
-  src/tests/swm/rossby_haurwitz_wave_test_mod.F90
-  src/tests/swm/shallow_water_waves_test_mod.F90
-  src/tests/swm/splash_test_mod.F90
-  src/tests/swm/steady_geostrophic_flow_test_mod.F90
-  src/tests/swm/vortex_erosion_test_mod.F90
-  src/tests/tropical_cyclone_test_mod.F90
-  src/tests/colliding_modons_test_mod.F90
-  src/tests/supercell_test_mod.F90
   src/utils/accum_mod.F90
-  src/utils/regrid_mod.F90
-  src/utils/block_mod.F90
   src/utils/const_mod.F90
   src/utils/array_utils_mod.F90
   src/utils/debug_mod.F90
   src/utils/formula_mod.F90
   src/utils/gas_mod.F90
-  src/utils/history_mod.F90
-  src/utils/initial_mod.F90
   src/utils/math_mod.F90
   src/utils/namelist_mod.F90
   src/utils/perf_mod.F90
-  src/utils/process_mod.F90
-  src/utils/restart_mod.F90
   src/utils/sphere_geometry_mod.F90
   src/utils/time_mod.F90
-  src/utils/tridiag_mkl_mod.F90
-  src/utils/tridiag_mod.F90
-  src/utils/tridiag_spk_mod.F90
 )
 if (CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
   if (CMAKE_Fortran_COMPILER_VERSION GREATER 8)
@@ -413,6 +334,10 @@ else ()
   )
 endif ()
 
+add_subdirectory(src/meshes/latlon)
+add_subdirectory(src/utils/latlon)
+add_subdirectory(src/dynamics/latlon)
+add_subdirectory(src/tests/latlon)
 add_subdirectory(src/physics/gomars_v1)
 add_subdirectory(src/physics/testbed)
 

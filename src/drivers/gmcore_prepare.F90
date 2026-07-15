@@ -3,7 +3,7 @@ program gmcore_prepare
   use fiona
   use string
   use time_mod
-  use initial_mod
+  use latlon_initial_mod
   use namelist_mod
   use gmcore_mod
   use prepare_mod
@@ -36,6 +36,6 @@ program gmcore_prepare
 
   call prepare_final()
 
-  call process_final()
+  call gmcore_final()
 
 end program gmcore_prepare

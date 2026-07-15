@@ -5,7 +5,7 @@ module topo_reader_mod
   use string
   use const_mod
   use namelist_mod
-  use process_mod
+  use latlon_process_mod
 
   implicit none
 

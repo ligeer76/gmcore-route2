@@ -3,7 +3,7 @@ module fnl_reader_mod
 
   use eccodes
   use const_mod
-  use process_mod
+  use latlon_process_mod
 
   implicit none
 

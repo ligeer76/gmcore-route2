@@ -1,0 +1,203 @@
+module latlon_process_mod
+
+  use mpi
+  use flogger
+  use string
+  use namelist_mod
+  use perf_mod
+  use latlon_block_mod
+  use latlon_mesh_mod
+  use latlon_parallel_types_mod
+  use latlon_decomp_mod
+
+  implicit none
+
+  private
+
+  public latlon_process_init
+  public latlon_process_create_blocks
+  public latlon_process_barrier
+  public latlon_process_stop
+  public latlon_process_final
+  public proc
+  public zonal_circle_type
+
+contains
+
+  subroutine latlon_process_init(comm)
+
+    integer, intent(in), optional :: comm
+
+    integer thread, ierr, color, key, new_comm, n
+
+    if (present(comm)) then
+      proc%comm = comm
+    else
+      call MPI_INIT_THREAD(MPI_THREAD_SERIALIZED, thread, ierr)
+      proc%comm = MPI_COMM_WORLD
+      call perf_init()
+    end if
+
+    if (use_async_io) then
+      ! Use one process per proc_io_stride processes for IO.
+      call MPI_COMM_RANK(proc%comm, key, ierr)
+      color = merge(0, 1, mod(key, proc_io_stride) == 0)
+      call MPI_COMM_SPLIT(proc%comm, color, key, new_comm, ierr)
+      proc%comm_io = proc%comm
+      if (color == 0) then
+        proc%type = proc_type_io
+      else
+        proc%comm_model = new_comm
+        proc%type = proc_type_model
+      end if
+    else
+      proc%comm_model = proc%comm
+      proc%comm_io = proc%comm
+      proc%type = proc_type_model
+    end if
+
+    if (proc%type == proc_type_model) then
+      call MPI_COMM_GROUP(proc%comm_model, proc%group, ierr)
+      call MPI_COMM_SIZE(proc%comm_model, proc%np_model, ierr)
+      call MPI_COMM_RANK(proc%comm_model, proc%id_model, ierr)
+      call MPI_GET_PROCESSOR_NAME(proc%hostname, n, ierr)
+      call latlon_decomp_run(proc_layout, nproc_x, nproc_y, ierr)
+      if (ierr /= 0) then
+        call log_error('Failed to decompose global domain!', __FILE__, __LINE__, pid=proc%id_model)
+      end if
+    end if
+
+    call MPI_COMM_SIZE(proc%comm_io, proc%np_io, ierr)
+    call MPI_COMM_RANK(proc%comm_io, proc%id_io, ierr)
+
+  end subroutine latlon_process_init
+
+  subroutine latlon_process_barrier()
+
+    integer ierr
+
+    call MPI_BARRIER(proc%comm, ierr)
+
+  end subroutine latlon_process_barrier
+
+  subroutine latlon_process_stop(code, msg)
+
+    integer, intent(in) :: code
+    character(*), intent(in), optional :: msg
+
+    integer ierr
+
+    if (present(msg)) then
+      call log_warning(msg, pid=proc%id_model)
+    end if
+    call MPI_ABORT(proc%comm, code, ierr)
+
+  end subroutine latlon_process_stop
+
+  subroutine latlon_process_final()
+
+    integer i, ierr
+
+    if (allocated(blocks)) then
+      do i = 1, size(blocks)
+        call blocks(i)%clear()
+      end do
+      deallocate(blocks)
+    end if
+
+    call proc%clear()
+    call MPI_FINALIZE(ierr)
+
+  end subroutine latlon_process_final
+
+  subroutine latlon_process_create_blocks()
+
+    integer lon_hw, i, j, dtype
+    integer ierr, status(MPI_STATUS_SIZE)
+
+    if (.not. allocated(blocks)) allocate(blocks(1))
+
+    call blocks(1)%init_stage1(1, proc%ids, proc%ide, proc%jds, proc%jde)
+
+    ! Each process calculate lon_hw from its big_filter%ngrid_lat(:) and big_filter%ngrid_lon(:).
+    lon_hw = global_mesh%lon_hw
+    do j = blocks(1)%mesh%half_jds, blocks(1)%mesh%half_jde
+      lon_hw = max(lon_hw, (blocks(1)%big_filter%ngrid_lat(j) - 1) / 2)
+    end do
+    do j = blocks(1)%mesh%full_jds, blocks(1)%mesh%full_jde
+      lon_hw = max(lon_hw, (blocks(1)%big_filter%ngrid_lon(j) - 1) / 2)
+    end do
+    lon_hw = max(lon_hw, global_mesh%lon_hw)
+
+    if (proc%is_model()) then
+      ! Get lon_hw from southern and northern neighbors.
+      if (proc%ngb(south)%id /= MPI_PROC_NULL) then
+        call MPI_SENDRECV(lon_hw, 1, MPI_INT, proc%ngb(south)%id, 100, &
+                          proc%ngb(south)%lon_hw, 1, MPI_INT, proc%ngb(south)%id, 100, &
+                          proc%comm_model, status, ierr)
+      else
+        proc%ngb(south)%lon_hw = 0
+      end if
+      if (proc%ngb(north)%id /= MPI_PROC_NULL) then
+        call MPI_SENDRECV(lon_hw, 1, MPI_INT, proc%ngb(north)%id, 100, &
+                          proc%ngb(north)%lon_hw, 1, MPI_INT, proc%ngb(north)%id, 100, &
+                          proc%comm_model, status, ierr)
+      else
+        proc%ngb(north)%lon_hw = 0
+      end if
+    end if
+
+    ! To avoid array out-of-bounds in FFSL, set minimal zonal halo width to 5.
+    lon_hw = max(5, lon_hw)
+
+    if (lon_hw > blocks(1)%mesh%full_nlon .and. proc%is_model()) then
+      call log_error('Too large zonal halo width ' // to_str(lon_hw) // '!', __FILE__, __LINE__)
+    end if
+
+    if (proc%is_root()) then
+      call log_notice('Maximum zonal halo width is ' // to_str(lon_hw) // '.')
+    end if
+    call global_mesh%reinit(lon_hw)
+
+    if (proc%is_model()) then
+      allocate(blocks(1)%filter_halo(size(proc%ngb)))
+      allocate(blocks(1)%       halo(size(proc%ngb)))
+    else
+      allocate(blocks(1)%filter_halo(1))
+      allocate(blocks(1)%       halo(1))
+    end if
+    call blocks(1)%init_stage2()
+
+    ! Setup halos (only normal halos for the time being).
+    select case (r8)
+    case (4)
+      dtype = MPI_REAL
+    case (8)
+      dtype = MPI_DOUBLE
+    case (16)
+      dtype = MPI_REAL16
+    case default
+      call log_error('Unsupported parameter r8!')
+    end select
+    if (proc%is_model()) then
+      do i = 1, size(proc%ngb)
+        proc%ngb(i)%orient = i
+        select case (proc%ngb(i)%orient)
+        case (west, east, south, north)
+          call blocks(1)%filter_halo(i)%init(blocks(1)%filter_mesh, proc%ngb(i)%orient, dtype, &
+                                      host_id=proc%id_model, ngb_id=proc%ngb(i)%id)
+          call blocks(1)%halo(i)%init(blocks(1)%mesh, proc%ngb(i)%orient, dtype, &
+                                      host_id=proc%id_model, ngb_id=proc%ngb(i)%id)
+        case (south_west, south_east, north_west, north_east)
+          lon_hw = 2
+          call blocks(1)%filter_halo(i)%init(blocks(1)%filter_mesh, proc%ngb(i)%orient, dtype, &
+                                      host_id=proc%id_model, ngb_id=proc%ngb(i)%id, lon_hw=lon_hw)
+          call blocks(1)%halo(i)%init(blocks(1)%mesh, proc%ngb(i)%orient, dtype,               &
+                                      host_id=proc%id_model, ngb_id=proc%ngb(i)%id, lon_hw=lon_hw)
+        end select
+      end do
+    end if
+
+  end subroutine latlon_process_create_blocks
+
+end module latlon_process_mod

@@ -12,10 +12,10 @@ program gmcore_driver
   use flogger
   use namelist_mod
   use const_mod
-  use block_mod
+  use latlon_block_mod
   use latlon_parallel_mod
-  use initial_mod
-  use restart_mod
+  use latlon_initial_mod
+  use latlon_restart_mod
   use gmcore_mod
   use mountain_zonal_flow_test_mod
   use rossby_haurwitz_wave_test_mod
@@ -45,8 +45,8 @@ program gmcore_driver
 
   interface
     subroutine set_ic_interface(block)
-      import block_type
-      type(block_type), intent(inout), target :: block
+      import latlon_block_type
+      type(latlon_block_type), intent(inout), target :: block
     end subroutine set_ic_interface
   end interface
   procedure(set_ic_interface), pointer :: set_ic

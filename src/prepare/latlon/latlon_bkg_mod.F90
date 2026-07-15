@@ -12,10 +12,10 @@ module latlon_bkg_mod
   use flogger
   use namelist_mod
   use const_mod
-  use block_mod
+  use latlon_block_mod, only: blocks
   use vert_coord_mod
   use formula_mod
-  use process_mod
+  use latlon_process_mod
   use latlon_parallel_mod
   use era5_reader_mod
   use cam_reader_mod

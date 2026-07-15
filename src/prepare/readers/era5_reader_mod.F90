@@ -7,7 +7,7 @@ module era5_reader_mod
   use namelist_mod
   use time_mod
   use formula_mod
-  use process_mod
+  use latlon_process_mod
 
   implicit none
 

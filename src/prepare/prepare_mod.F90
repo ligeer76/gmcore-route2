@@ -12,12 +12,12 @@ module prepare_mod
   use const_mod
   use namelist_mod
   use latlon_parallel_mod
-  use process_mod
-  use block_mod
+  use latlon_process_mod
+  use latlon_block_mod
   use topo_reader_mod
   use latlon_topo_mod
   use latlon_bkg_mod
-  use ref_mod
+  use latlon_ref_mod
   use operators_mod
   use tracer_mod
 
@@ -40,7 +40,7 @@ contains
             call latlon_topo_smooth(blocks(iblk))
           end do
         end if
-        call ref_calc_ps()
+        call latlon_ref_calc_ps()
       end if
     end if
 

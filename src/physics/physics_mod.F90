@@ -15,7 +15,7 @@ module physics_mod
   use time_mod
   use formula_mod
   use vert_coord_mod
-  use block_mod
+  use latlon_block_mod
   use tracer_mod
   use operators_mod
   use physics_types_mod
@@ -159,7 +159,7 @@ contains
 
   subroutine physics_run(block, itime, dt)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     integer, intent(in) :: itime
     real(r8), intent(in) :: dt
 
@@ -192,7 +192,7 @@ contains
 
   subroutine physics_update_uv(block, dstate, dt)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     type(dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
@@ -229,7 +229,7 @@ contains
 
   subroutine physics_add_tend_uv(block, dtend)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     type(dtend_type), intent(inout) :: dtend
 
     integer i, j, k
@@ -259,7 +259,7 @@ contains
 
   subroutine physics_update_mgs(block, dstate, dt)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     type(dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
@@ -286,7 +286,7 @@ contains
 
   subroutine physics_update_pt(block, dstate, dt)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     type(dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
@@ -314,7 +314,7 @@ contains
 
   subroutine physics_add_tend_pt(block, dtend)
 
-    type(block_type), intent(in) :: block
+    type(latlon_block_type), intent(in) :: block
     type(dtend_type), intent(inout) :: dtend
 
     integer i, j, k
@@ -336,7 +336,7 @@ contains
 
   subroutine physics_update_q(block, dstate, dt)
 
-    type(block_type), intent(in) :: block
+    type(latlon_block_type), intent(in) :: block
     type(dstate_type), intent(in) :: dstate
     real(r8), intent(in) :: dt
 
@@ -375,7 +375,7 @@ contains
 
   subroutine physics_update_after_dynamics(block, itime, dt)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     integer, intent(in) :: itime
     real(r8), intent(in) :: dt
 
@@ -404,7 +404,7 @@ contains
 
   subroutine physics_add_tend_in_rk_substep(block, dtend, pass)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     type(dtend_type), intent(inout) :: dtend
     integer, intent(in) :: pass
 
@@ -425,7 +425,7 @@ contains
 
   subroutine physics_update_after_physics(block, itime, dt)
 
-    type(block_type), intent(inout) :: block
+    type(latlon_block_type), intent(inout) :: block
     integer, intent(in) :: itime
     real(r8), intent(in) :: dt
 
