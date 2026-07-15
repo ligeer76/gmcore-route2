@@ -184,9 +184,6 @@ module namelist_mod
   logical         :: use_laplace_damp         = .false.
   integer         :: laplace_damp_order       = 4
   real(r8)        :: laplace_damp_coef        = 1.0e12_r8
-  logical         :: use_sponge_layer         = .false.
-  integer         :: sponge_layer_k0          = 6
-  real(r8)        :: sponge_layer_coef        = 1.0e6_r8
   logical         :: use_pole_damp            = .true.
   real(r8)        :: pole_damp_coef           = 0.25_r8
   real(r8)        :: pole_damp_lat0           = 70
@@ -350,9 +347,6 @@ module namelist_mod
     use_laplace_damp          , &
     laplace_damp_order        , &
     laplace_damp_coef         , &
-    use_sponge_layer          , &
-    sponge_layer_k0           , &
-    sponge_layer_coef         , &
     use_pole_damp             , &
     pole_damp_coef            , &
     pole_damp_lat0            , &
@@ -570,11 +564,6 @@ contains
       write(*, *) 'laplace_damp_order     = ', to_str(laplace_damp_order)
       write(*, *) 'laplace_damp_coef      = ', laplace_damp_coef
     end if
-      write(*, *) 'use_sponge_layer       = ', to_str(use_sponge_layer)
-    if (use_sponge_layer) then
-      write(*, *) 'sponge_layer_k0        = ', to_str(sponge_layer_k0)
-      write(*, *) 'sponge_layer_coef      = ', sponge_layer_coef
-    end if
       write(*, *) 'use_pole_damp          = ', to_str(use_pole_damp)
     if (use_pole_damp) then
       write(*, *) 'pole_damp_coef         = ', pole_damp_coef
@@ -642,11 +631,6 @@ contains
     if (use_laplace_damp) then
       call fiona_add_att(tag, 'laplace_damp_order', laplace_damp_order)
       call fiona_add_att(tag, 'laplace_damp_coef', laplace_damp_coef)
-    end if
-    call fiona_add_att(tag, 'use_sponge_layer', merge(1, 0, use_sponge_layer))
-    if (use_sponge_layer) then
-      call fiona_add_att(tag, 'sponge_layer_k0', sponge_layer_k0)
-      call fiona_add_att(tag, 'sponge_layer_coef', sponge_layer_coef)
     end if
     call fiona_add_att(tag, 'use_pole_damp', merge(1, 0, use_pole_damp))
     if (use_pole_damp) then

@@ -1015,7 +1015,7 @@ contains
       output            =''                                                  , &
       restart           =.false.                                             , &
       field             =this%df_2d                                          )
-    if (use_laplace_damp .or. use_sponge_layer) then
+    if (use_laplace_damp) then
       call append_field(this%fields                                          , &
         name            ='g_3d'                                              , &
         long_name       ='Temporal array for 3D Laplacian damping'           , &
@@ -1047,7 +1047,7 @@ contains
         restart         =.false.                                             , &
         field           =this%fy_3d                                          )
     end if
-    if (use_laplace_damp .or. use_sponge_layer .or. (use_div_damp .and. div_damp_order == 4)) then
+    if (use_laplace_damp .or. (use_div_damp .and. div_damp_order == 4)) then
       call append_field(this%fields                                          , &
         name            ='g_3d_lon'                                          , &
         long_name       ='Temporal array for 3D Laplacian damping'           , &
@@ -1378,8 +1378,7 @@ contains
         output          ='h0'                                                , &
         restart         =.false.                                             , &
         field           =this%vor                                            )
-    end if
-    if (.not. advection .and. use_vor_damp) then
+    else if (.not. advection .and. use_vor_damp) then
       call append_field(this%fields                                          , &
         name            ='vor'                                               , &
         long_name       ='Relative vorticity'                                , &
@@ -1643,7 +1642,7 @@ contains
       allocate(this%updated_q(ntracers))
     end if
 
-    if (use_laplace_damp .or. use_sponge_layer .or. use_div_damp .or. use_smag_damp) then
+    if (use_laplace_damp .or. use_div_damp .or. use_smag_damp) then
       call append_field(this%fields                                          , &
         name            ='dudt_damp'                                         , &
         long_name       ='Tendency of zonal wind due to damping'             , &
@@ -1655,7 +1654,7 @@ contains
         restart         =.false.                                             , &
         field           =this%dudt_damp                                      )
     end if
-    if (use_laplace_damp .or. use_sponge_layer .or. use_div_damp .or. use_vor_damp .or. use_smag_damp) then
+    if (use_laplace_damp .or. use_div_damp .or. use_vor_damp .or. use_smag_damp) then
       call append_field(this%fields                                          , &
         name            ='dvdt_damp'                                         , &
         long_name       ='Tendency of meridional wind due to damping'        , &
@@ -1667,7 +1666,7 @@ contains
         restart         =.false.                                             , &
         field           =this%dvdt_damp                                      )
     end if
-    if ((use_laplace_damp .or. use_sponge_layer .or. use_smag_damp) .and. nonhydrostatic) then
+    if ((use_laplace_damp .or. use_smag_damp) .and. nonhydrostatic) then
       call append_field(this%fields                                          , &
         name            ='dwdt_damp'                                         , &
         long_name       ='Tendency of vertical wind due to damping'          , &
