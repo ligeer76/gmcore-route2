@@ -77,8 +77,6 @@ contains
 
     integer i, j, k
 
-    call calc_vor(block, dstate, with_halo=.true.)
-
     associate (mesh => block%mesh         , &
                vor  => block%aux%vor      , &
                dv   => block%aux%dvdt_damp, &
@@ -86,6 +84,9 @@ contains
                v    => dstate%v_lat       )
     select case (vor_damp_order)
     case (2)
+      call calc_vor(block, dstate)
+      call filter_run(block%big_filter, vor)
+      call fill_halo(vor, east_halo=.false., north_halo=.false.)
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
           do i = mesh%half_ids, mesh%half_ide
@@ -97,15 +98,7 @@ contains
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%half_jds, mesh%half_jde
           do i = mesh%full_ids, mesh%full_ide
-            dv%d(i,j,k) = dt * cy(j,k) * (vor%d(i,j,k) - vor%d(i-1,j,k)) / mesh%le_lat(j)
-          end do
-        end do
-      end do
-      call filter_run(block%small_filter, dv)
-      do k = mesh%full_kds, mesh%full_kde
-        do j = mesh%half_jds, mesh%half_jde
-          do i = mesh%full_ids, mesh%full_ide
-            v%d(i,j,k) = v%d(i,j,k) + dv%d(i,j,k)
+            v%d(i,j,k) = v%d(i,j,k) + dt * cy(j,k) * (vor%d(i,j,k) - vor%d(i-1,j,k)) / mesh%le_lat(j)
           end do
         end do
       end do

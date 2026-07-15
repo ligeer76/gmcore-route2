@@ -99,8 +99,6 @@ contains
 
     integer i, j, k
 
-    call calc_div(block, dstate, .true.)
-
     associate (mesh => block%mesh         , &
                div  => block%aux%div      , &
                div2 => block%aux%div2     , &
@@ -108,6 +106,9 @@ contains
                v    => dstate%v_lat       )
     select case (div_damp_order)
     case (2)
+      call calc_div(block, dstate)
+      call filter_run(block%big_filter, div)
+      call fill_halo(div, west_halo=.false., south_halo=.false.)
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
           do i = mesh%half_ids, mesh%half_ide
@@ -125,6 +126,9 @@ contains
       end do
       call fill_halo(v, async=.true.)
     case (4)
+      call calc_div2(block, dstate)
+      call filter_run(block%big_filter, div2)
+      call fill_halo(div2, west_halo=.false., south_halo=.false.)
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
           do i = mesh%half_ids, mesh%half_ide

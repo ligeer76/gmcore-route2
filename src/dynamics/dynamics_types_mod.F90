@@ -1367,7 +1367,7 @@ contains
       output            ='h1'                                                , &
       restart           =.false.                                             , &
       field             =this%mfy_lat                                        )
-    if (.not. advection) then
+    if (.not. advection .and. .not. use_vor_damp) then
       call append_field(this%fields                                          , &
         name            ='vor'                                               , &
         long_name       ='Relative vorticity'                                , &
@@ -1375,6 +1375,18 @@ contains
         loc             ='vtx'                                               , &
         mesh            =mesh                                                , &
         halo            =halo                                                , &
+        output          ='h0'                                                , &
+        restart         =.false.                                             , &
+        field           =this%vor                                            )
+    end if
+    if (.not. advection .and. use_vor_damp) then
+      call append_field(this%fields                                          , &
+        name            ='vor'                                               , &
+        long_name       ='Relative vorticity'                                , &
+        units           ='s-1'                                               , &
+        loc             ='vtx'                                               , &
+        mesh            =filter_mesh                                         , &
+        halo            =filter_halo                                         , &
         output          ='h0'                                                , &
         restart         =.false.                                             , &
         field           =this%vor                                            )

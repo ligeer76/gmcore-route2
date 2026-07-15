@@ -16,12 +16,13 @@ f = xr.open_dataset(args.file, decode_times=False).isel(time=0)
 lon = f.lon.sel(lon=slice(args.lon1, args.lon2))
 z = f.gz.sel(lon=lon).sel(lat=args.lat, method='nearest') / 9.80616
 
-ax = plt.subplot(111)
+fig = plt.figure(figsize=(20, 10))
+ax = fig.add_subplot(111)
 ax.set_title(f'Vertical levels at latitude {args.lat}')
 ax.set_xlabel('Longitude (deg)')
 ax.set_xlim(args.lon1, args.lon2)
 ax.set_ylabel('Height (m)')
-ax.set_ylim(0, z.max())
+ax.set_ylim(z.min(), z.max())
 
 if 'lev' in f.gz.dims:
 	for k in range(f.lev.size):

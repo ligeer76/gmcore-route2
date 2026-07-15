@@ -31,6 +31,7 @@ module operators_mod
   public calc_gz
   public calc_mfz
   public calc_div
+  public calc_div2
   public calc_vor
   public calc_coriolis
   public calc_grad_ke
@@ -507,18 +508,34 @@ contains
 
   end subroutine calc_ke
 
-  subroutine calc_div(block, dstate, use_filter)
+  subroutine calc_div(block, dstate)
 
     type(block_type), intent(inout) :: block
     type(dstate_type), intent(inout) :: dstate
-    logical, intent(in) :: use_filter
+
+    call perf_start('calc_div')
+
+    associate (mesh  => block%mesh   , &
+               u_lon => dstate%u_lon , & ! in
+               v_lat => dstate%v_lat , & ! in
+               div   => block%aux%div)   ! out
+    call wait_halo(u_lon)
+    call wait_halo(v_lat)
+    call div_operator(u_lon, v_lat, div)
+    end associate
+
+    call perf_stop('calc_div')
+
+  end subroutine calc_div
+
+  subroutine calc_div2(block, dstate)
+
+    type(block_type), intent(inout) :: block
+    type(dstate_type), intent(inout) :: dstate
 
     integer i, j, k
 
-    call wait_halo(dstate%u_lon)
-    call wait_halo(dstate%v_lat)
-
-    call perf_start('calc_div')
+    call perf_start('calc_div2')
 
     associate (mesh  => block%mesh        , &
                u_lon => dstate%u_lon      , & ! in
@@ -527,38 +544,29 @@ contains
                divx  => block%aux%g_3d_lon, & ! working array
                divy  => block%aux%g_3d_lat, & ! working array
                div2  => block%aux%div2    )   ! out
+    call wait_halo(u_lon)
+    call wait_halo(v_lat)
     call div_operator(u_lon, v_lat, div, with_halo=.true.)
-    if (div_damp_order == 4) then
-      do k = mesh%full_kds, mesh%full_kde
-        do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
-          do i = mesh%half_ids, mesh%half_ide + 1
-            divx%d(i,j,k) = (div%d(i+1,j,k) - div%d(i,j,k)) / mesh%de_lon(j)
-          end do
+    do k = mesh%full_kds, mesh%full_kde
+      do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
+        do i = mesh%half_ids, mesh%half_ide + 1
+          divx%d(i,j,k) = (div%d(i+1,j,k) - div%d(i,j,k)) / mesh%de_lon(j)
         end do
       end do
-      do k = mesh%full_kds, mesh%full_kde
-        do j = mesh%half_jds, mesh%half_jde + merge(0, 1, mesh%has_north_pole())
-          do i = mesh%full_ids, mesh%full_ide
-            divy%d(i,j,k) = (div%d(i,j+1,k) - div%d(i,j,k)) / mesh%de_lat(j)
-          end do
+    end do
+    do k = mesh%full_kds, mesh%full_kde
+      do j = mesh%half_jds, mesh%half_jde + merge(0, 1, mesh%has_north_pole())
+        do i = mesh%full_ids, mesh%full_ide
+          divy%d(i,j,k) = (div%d(i,j+1,k) - div%d(i,j,k)) / mesh%de_lat(j)
         end do
       end do
-      call div_operator(divx, divy, div2)
-      if (use_filter) then
-        call filter_run(block%big_filter, div2)
-      end if
-      call fill_halo(div2, west_halo=.false., south_halo=.false.)
-    else
-      if (use_filter) then
-        call filter_run(block%small_filter, div)
-        call fill_halo(div, west_halo=.false., south_halo=.false.)
-      end if
-    end if
+    end do
+    call div_operator(divx, divy, div2)
     end associate
 
-    call perf_stop('calc_div')
+    call perf_stop('calc_div2')
 
-  end subroutine calc_div
+  end subroutine calc_div2
 
   subroutine calc_gz(block, dstate)
 
