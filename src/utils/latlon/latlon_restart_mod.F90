@@ -134,15 +134,16 @@ contains
     end if
 
     ! Physics update flags.
-    call fiona_add_att('r0', 'physics_updated_u' , merge(1, 0, blocks(1)%aux%updated_u ))
-    call fiona_add_att('r0', 'physics_updated_v' , merge(1, 0, blocks(1)%aux%updated_v ))
-    call fiona_add_att('r0', 'physics_updated_ps', merge(1, 0, blocks(1)%aux%updated_ps))
-    call fiona_add_att('r0', 'physics_updated_pt', merge(1, 0, blocks(1)%aux%updated_pt))
+    call fiona_add_att('r0', 'physics_updated_u'  , merge(1, 0, blocks(1)%pdtend%updated_u  ))
+    call fiona_add_att('r0', 'physics_updated_v'  , merge(1, 0, blocks(1)%pdtend%updated_v  ))
+    call fiona_add_att('r0', 'physics_updated_mgs', merge(1, 0, blocks(1)%pdtend%updated_mgs))
+    call fiona_add_att('r0', 'physics_updated_pt' , merge(1, 0, blocks(1)%pdtend%updated_pt ))
     do i = 1, ntracers
-      call fiona_add_att('r0', 'physics_updated_q' // to_str(i), merge(1, 0, blocks(1)%aux%updated_q(i)))
+      call fiona_add_att('r0', 'physics_updated_q' // to_str(i), merge(1, 0, blocks(1)%pdtend%updated_q(i)))
     end do
 
     call add_fields('r0', blocks(1)%dstate(1)%fields)
+    call add_fields('r0', blocks(1)%pdtend   %fields)
     call add_fields('r0', blocks(1)%static   %fields, static=.true.)
     call add_fields('r0', blocks(1)%aux      %fields)
     field => tracers(1)%q
@@ -186,12 +187,14 @@ contains
     do iblk = 1, size(blocks)
       associate (mesh   => blocks(iblk)%mesh         , &
                  dstate => blocks(iblk)%dstate(itime), &
+                 pdtend => blocks(iblk)%pdtend       , &
                  static => blocks(iblk)%static       , &
                  aux    => blocks(iblk)%aux          , &
                  q      => tracers(iblk)%q           , &
                  qm     => tracers(iblk)%qm          , &
                  qm_lev => tracers(iblk)%qm_lev      )
       call write_fields('r0', mesh, dstate%fields)
+      call write_fields('r0', mesh, pdtend%fields)
       call write_fields('r0', mesh, static%fields)
       call write_fields('r0', mesh, aux   %fields)
       call write_field ('r0', mesh, q            )
@@ -320,22 +323,24 @@ contains
 
     do iblk = 1, size(blocks)
       ! Physics update flags.
-      call fiona_get_att('r0', 'physics_updated_u' , flag); blocks(iblk)%aux%updated_u  = flag == 1
-      call fiona_get_att('r0', 'physics_updated_v' , flag); blocks(iblk)%aux%updated_v  = flag == 1
-      call fiona_get_att('r0', 'physics_updated_ps', flag); blocks(iblk)%aux%updated_ps = flag == 1
-      call fiona_get_att('r0', 'physics_updated_pt', flag); blocks(iblk)%aux%updated_pt = flag == 1
+      call fiona_get_att('r0', 'physics_updated_u'  , flag); blocks(iblk)%pdtend%updated_u   = flag == 1
+      call fiona_get_att('r0', 'physics_updated_v'  , flag); blocks(iblk)%pdtend%updated_v   = flag == 1
+      call fiona_get_att('r0', 'physics_updated_mgs', flag); blocks(iblk)%pdtend%updated_mgs = flag == 1
+      call fiona_get_att('r0', 'physics_updated_pt' , flag); blocks(iblk)%pdtend%updated_pt  = flag == 1
       do i = 1, ntracers
         call fiona_get_att('r0', 'physics_updated_q' // to_str(i), flag)
-        blocks(iblk)%aux%updated_q(i) = flag == 1
+        blocks(iblk)%pdtend%updated_q(i) = flag == 1
       end do
       associate (mesh   => blocks(iblk)%mesh       , &
                  dstate => blocks(iblk)%dstate(old), &
+                 pdtend => blocks(iblk)%pdtend     , &
                  static => blocks(iblk)%static     , &
                  aux    => blocks(iblk)%aux        , &
                  q      => tracers(iblk)%q         , &
                  qm     => tracers(iblk)%qm        , &
                  qm_lev => tracers(iblk)%qm_lev    )
       call read_fields('r0', mesh, dstate%fields)
+      call read_fields('r0', mesh, pdtend%fields)
       call read_fields('r0', mesh, static%fields)
       call read_fields('r0', mesh, aux   %fields)
       call read_field ('r0', mesh, q            )

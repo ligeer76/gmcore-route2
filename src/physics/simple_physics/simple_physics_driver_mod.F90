@@ -28,8 +28,6 @@ module simple_physics_driver_mod
   public simple_physics_output
   public objects
 
-  real(r8) dt
-
 contains
 
   subroutine simple_physics_init_stage1(namelist_path, dt_adv, dt_phys)
@@ -55,8 +53,6 @@ contains
       physics_use_wet_tracers = .false.
     end select
 
-    dt = dt_phys
-
   end subroutine simple_physics_init_stage1
 
   subroutine simple_physics_init_stage2(mesh)
@@ -75,7 +71,9 @@ contains
 
   end subroutine simple_physics_final
 
-  subroutine simple_physics_run()
+  subroutine simple_physics_run(dt)
+
+    real(r8), intent(in) :: dt
 
     integer iblk, icol, k, m
 

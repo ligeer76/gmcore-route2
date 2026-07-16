@@ -24,6 +24,7 @@ module latlon_block_mod
   public static_type
   public dstate_type
   public dtend_type
+  public pdtend_type
   public accum_type
 
   type latlon_block_type
@@ -33,6 +34,7 @@ module latlon_block_mod
     type(static_type) static
     type(dstate_type), allocatable :: dstate(:)
     type(dtend_type) dtend
+    type(pdtend_type) pdtend
     type(aux_array_type) aux
     type(adv_batch_type) adv_batch_bg
     type(adv_batch_type) adv_batch_pt
@@ -175,6 +177,7 @@ contains
     call this%big_filter  %clear()
     call this%small_filter%clear()
     call this%dtend       %clear()
+    call this%pdtend      %clear()
     call this%static      %clear()
     call this%aux         %clear()
     call this%adv_batch_bg%clear()

@@ -115,9 +115,10 @@ contains
 
   end subroutine gomars_v1_orbit_cosz
 
-  subroutine gomars_v1_orbit_cosz_avg(state)
+  subroutine gomars_v1_orbit_cosz_avg(state, dt)
 
     type(gomars_v1_state_type), intent(inout) :: state
+    real(r8), intent(in) :: dt
 
     integer i
     real(r8) lon0, adt, c1, c2, c3, c4

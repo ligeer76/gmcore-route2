@@ -26,10 +26,11 @@ module gomars_v1_co2cyc_mod
 
 contains
 
-  subroutine gomars_v1_co2cyc_run(state, tend)
+  subroutine gomars_v1_co2cyc_run(state, tend, dt)
 
     type(gomars_v1_state_type), intent(inout) :: state
     type(gomars_v1_tend_type ), intent(inout) :: tend
+    real(r8), intent(in) :: dt
 
     integer i, k, m
     integer k_scavup, k_scavdn

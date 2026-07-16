@@ -36,10 +36,10 @@ module dp_coupling_mod
 
 contains
 
-  subroutine dp_coupling_d2p(block, itime)
+  subroutine dp_coupling_d2p(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
-    integer, intent(in) :: itime
+    type(dstate_type), intent(in) :: dstate
 
     if (physics_suite == 'N/A') return
 
@@ -47,14 +47,14 @@ contains
 
     select case (physics_suite)
     case ('simple_physics:v6', 'simple_physics:kessler')
-      call common_d2p(block, itime, tracers(block%id), simple_objects(block%id)%state)
+      call common_d2p(block, dstate, tracers(block%id), simple_objects(block%id)%state)
 #ifdef HAS_CAM
     case ('cam')
-      call common_d2p(block, itime, tracers(block%id), cam_objects(block%id)%state)
+      call common_d2p(block, dstate, tracers(block%id), cam_objects(block%id)%state)
       call cam_physics_d2p()
 #endif
     case ('gomars_v1')
-      call common_d2p(block, itime, tracers(block%id), gomars_v1_objects(block%id)%state)
+      call common_d2p(block, dstate, tracers(block%id), gomars_v1_objects(block%id)%state)
       call gomars_v1_d2p()
     case default
       if (proc%is_root()) call log_error('Unknown physics suite ' // trim(physics_suite) // '!', __FILE__, __LINE__)
@@ -64,10 +64,10 @@ contains
 
   contains
 
-    subroutine common_d2p(block, itime, tracers, pstate)
+    subroutine common_d2p(block, dstate, tracers, pstate)
 
       type(latlon_block_type), intent(in) :: block
-      integer, intent(in) :: itime
+      type(dstate_type), intent(in) :: dstate
       type(tracers_type), intent(in) :: tracers
       class(physics_state_type), intent(inout) :: pstate
 
@@ -75,7 +75,6 @@ contains
       real(r8) a, b, x1, x2
 
       associate (mesh   => block%mesh         , &
-                 dstate => block%dstate(itime), &
                  aux    => block%aux          )
       ! Full levels
       do k = mesh%full_kds, mesh%full_kde
@@ -204,28 +203,31 @@ contains
 
   end subroutine dp_coupling_d2p
 
-  subroutine dp_coupling_p2d(block, itime)
+  subroutine dp_coupling_p2d(block, dstate, pdtend, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    integer, intent(in) :: itime
+    type(dstate_type), intent(in) :: dstate
+    type(pdtend_type), intent(inout) :: pdtend
+    real(r8), intent(in) :: dt
 
     integer iblk
 
     call perf_start('dp_coupling_p2d')
 
     iblk = block%id
+    call pdtend%reset_flags()
 
     select case (physics_suite)
     case ('simple_physics:v6', 'simple_physics:kessler')
-      call common_p2d(block, itime, tracers(iblk), simple_objects(iblk)%state, simple_objects(iblk)%tend)
+      call common_p2d(block, dstate, tracers(iblk), simple_objects(iblk)%state, simple_objects(iblk)%tend, pdtend)
 #ifdef HAS_CAM
     case ('cam')
       call cam_physics_p2d()
-      call common_p2d(block, itime, tracers(iblk), cam_objects(iblk)%state, cam_objects(iblk)%tend)
+      call common_p2d(block, dstate, tracers(iblk), cam_objects(iblk)%state, cam_objects(iblk)%tend, pdtend)
 #endif
     case ('gomars_v1')
-      call gomars_v1_p2d()
-      call common_p2d(block, itime, tracers(iblk), gomars_v1_objects(iblk)%state, gomars_v1_objects(iblk)%tend)
+      call gomars_v1_p2d(dt)
+      call common_p2d(block, dstate, tracers(iblk), gomars_v1_objects(iblk)%state, gomars_v1_objects(iblk)%tend, pdtend)
     case default
       if (proc%is_root()) call log_error('Unknown physics suite ' // trim(physics_suite) // '!', __FILE__, __LINE__)
     end select
@@ -234,64 +236,59 @@ contains
 
   contains
 
-    subroutine common_p2d(block, itime, tracers, pstate, ptend)
+    subroutine common_p2d(block, dstate, tracers, pstate, ptend, pdtend)
 
       type(latlon_block_type), intent(inout) :: block
-      integer, intent(in) :: itime
+      type(dstate_type), intent(in) :: dstate
       type(tracers_type), intent(in) :: tracers
       class(physics_state_type), intent(in) :: pstate
       class(physics_tend_type), intent(inout) :: ptend
+      type(pdtend_type), intent(inout) :: pdtend
 
       integer i, j, k, m, icol
       real(r8) t, pt, p, pk, dp, qv, dtdt, dqvdt, ddmgdt, dmgdt
 
       associate (mesh   => block%mesh          , &
-                 dstate => block%dstate(itime) , &
-                 dudt   => block%aux%dudt_phys , & ! out
-                 dvdt   => block%aux%dvdt_phys , & ! out
-                 dptdt  => block%aux%dptdt_phys, & ! out
-                 dpsdt  => block%aux%dpsdt_phys, & ! out
-                 dqdt   => block%aux%dqdt_phys , & ! out
                  q_old  => tracers%q           , & ! in
                  qm_old => tracers%qm          )   ! in
       ! ------------------------------------------------------------------------
       ! Surface pressure tendency
-      block%aux%updated_ps = ptend%updated_ps
+      pdtend%updated_mgs = ptend%updated_ps
       if (ptend%updated_ps) then
         icol = 1
         do j = mesh%full_jds, mesh%full_jde
           do i = mesh%full_ids, mesh%full_ide
-            dpsdt%d(i,j) = ptend%dpsdt(icol)
+            pdtend%dmgsdt%d(i,j) = ptend%dpsdt(icol)
             icol = icol + 1
           end do
         end do
-        call filter_run(block%big_filter, dpsdt)
-        if (ptend_pole_avg) call pole_avg(dpsdt)
+        call filter_run(block%big_filter, pdtend%dmgsdt)
+        if (ptend_pole_avg) call pole_avg(pdtend%dmgsdt)
       end if
       ! ------------------------------------------------------------------------
       ! Wind component tendencies
-      block%aux%updated_u = ptend%updated_u
-      block%aux%updated_v = ptend%updated_v
+      pdtend%updated_u = ptend%updated_u
+      pdtend%updated_v = ptend%updated_v
       if (ptend%updated_u .and. ptend%updated_v) then
         do k = mesh%full_kds, mesh%full_kde
           icol = 1
           do j = mesh%full_jds, mesh%full_jde
             do i = mesh%full_ids, mesh%full_ide
-              dudt%d(i,j,k) = ptend%dudt(icol,k)
-              dvdt%d(i,j,k) = ptend%dvdt(icol,k)
+              pdtend%dudt%d(i,j,k) = ptend%dudt(icol,k)
+              pdtend%dvdt%d(i,j,k) = ptend%dvdt(icol,k)
               icol = icol + 1
             end do
           end do
         end do
-        if (ptend_pole_avg) call pole_avg(dudt)
-        if (ptend_pole_avg) call pole_avg(dvdt)
-        call fill_halo(dudt, west_halo=.false., south_halo=.false., north_halo=.false., async=.true.)
-        call fill_halo(dvdt, west_halo=.false., east_halo=.false., south_halo=.false. , async=.true.)
+        if (ptend_pole_avg) call pole_avg(pdtend%dudt)
+        if (ptend_pole_avg) call pole_avg(pdtend%dvdt)
+        call fill_halo(pdtend%dudt, west_halo=.false., south_halo=.false., north_halo=.false., async=.true.)
+        call fill_halo(pdtend%dvdt, west_halo=.false., east_halo=.false., south_halo=.false. , async=.true.)
       end if
       ! ------------------------------------------------------------------------
       ! Tracer mixing ratio tendencies
       do m = 1, ntracers
-        block%aux%updated_q(m) = ptend%updated_q(m)
+        pdtend%updated_q(m) = ptend%updated_q(m)
         if (ptend%updated_q(m)) then
           if (physics_use_wet_tracers(m)) then
             do k = mesh%full_kds, mesh%full_kde
@@ -299,7 +296,7 @@ contains
               do j = mesh%full_jds, mesh%full_jde
                 do i = mesh%full_ids, mesh%full_ide
                   ! NOTE: Here we make an approximation on (1 + qm).
-                  dqdt%d(i,j,k,m) = pstate%dp(icol,k) * ptend%dqdt(icol,k,m)
+                  pdtend%dqdt%d(i,j,k,m) = pstate%dp(icol,k) * ptend%dqdt(icol,k,m)
                   icol = icol + 1
                 end do
               end do
@@ -309,19 +306,19 @@ contains
               icol = 1
               do j = mesh%full_jds, mesh%full_jde
                 do i = mesh%full_ids, mesh%full_ide
-                  dqdt%d(i,j,k,m) = dstate%dmg%d(i,j,k) * ptend%dqdt(icol,k,m)
+                  pdtend%dqdt%d(i,j,k,m) = dstate%dmg%d(i,j,k) * ptend%dqdt(icol,k,m)
                   icol = icol + 1
                 end do
               end do
             end do
           end if
-          if (ptend_pole_avg) call pole_avg(dqdt, m)
+          if (ptend_pole_avg) call pole_avg(pdtend%dqdt, m)
         end if
       end do
       ! ------------------------------------------------------------------------
       ! Potential temperature tendency
       if (ptend%updated_t) then
-        block%aux%updated_pt = .true.
+        pdtend%updated_pt = .true.
         if (ptend%updated_ps) then ! Mars
           do k = mesh%full_kds, mesh%full_kde
             icol = 1
@@ -335,7 +332,7 @@ contains
                 dtdt   = ptend%dtdt(icol,k)
                 ddmgdt = vert_coord_calc_ddmgdt(k, ptend%dpsdt(icol))
                 dmgdt  = vert_coord_calc_dmgdt (k, ptend%dpsdt(icol))
-                dptdt%d(i,j,k) = pt * ddmgdt + dp * (dtdt / pk - rd_o_cpd * pt / p * dmgdt)
+                pdtend%dptdt%d(i,j,k) = pt * ddmgdt + dp * (dtdt / pk - rd_o_cpd * pt / p * dmgdt)
                 icol = icol + 1
               end do
             end do
@@ -352,25 +349,25 @@ contains
                 qv    = pstate%q(icol,k,idx_qv)
                 dtdt  = ptend%dtdt(icol,k)
                 dqvdt = ptend%dqdt(icol,k,idx_qv)
-                dptdt%d(i,j,k) = dp / pk * ((1 + rv_o_rd * qv) * dtdt + rv_o_rd * t * dqvdt)
+                pdtend%dptdt%d(i,j,k) = dp / pk * ((1 + rv_o_rd * qv) * dtdt + rv_o_rd * t * dqvdt)
                 icol = icol + 1
               end do
             end do
           end do
         end if
-        if (ptend_pole_avg) call pole_avg(dptdt)
+        if (ptend_pole_avg) call pole_avg(pdtend%dptdt)
       else if (ptend%updated_pt) then
-        block%aux%updated_pt = .true.
+        pdtend%updated_pt = .true.
         do k = mesh%full_kds, mesh%full_kde
           icol = 1
           do j = mesh%full_jds, mesh%full_jde
             do i = mesh%full_ids, mesh%full_ide
-              dptdt%d(i,j,k) = dstate%dmg%d(i,j,k) * ptend%dptdt(icol,k)
+              pdtend%dptdt%d(i,j,k) = dstate%dmg%d(i,j,k) * ptend%dptdt(icol,k)
               icol = icol + 1
             end do
           end do
         end do
-        if (ptend_pole_avg) call pole_avg(dptdt)
+        if (ptend_pole_avg) call pole_avg(pdtend%dptdt)
       end if
       end associate
 

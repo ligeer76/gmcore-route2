@@ -45,9 +45,10 @@ contains
 
   end subroutine gomars_v1_pbl_final
 
-  subroutine gomars_v1_pbl_run(state)
+  subroutine gomars_v1_pbl_run(state, dt)
 
     type(gomars_v1_state_type), intent(inout) :: state
+    real(r8), intent(in) :: dt
 
     integer i, k
     real(r8) h(nlev), h_lev(nlev+1)
@@ -180,11 +181,11 @@ contains
       rhs       = 0
       ! - Zonal wind
       var       = wgt * u(i,:)
-      call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+      call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
       u(i,:)    = var / wgt
       ! - Meridional wind
       var       = wgt * v(i,:)
-      call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+      call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
       v(i,:)    = var / wgt
       ! Potential temperature
       kdf       = kh(i,:)
@@ -192,7 +193,7 @@ contains
       rhs       = wgt * qrad(i,:) * dt
       var       = wgt * pt(i,:)
       rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * wgt(nlev) * cdh(i) * ustar(i) * tg(i)
-      call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+      call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
       pt(i,:)   = var / wgt
       ! Water vapor
       if (iMa_vap > 0) then
@@ -201,7 +202,7 @@ contains
         rhs       = 0
         var       = wgt * q(i,:,iMa_vap)
         rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * wgt(nlev) * cdh(i) * ustar(i) * qsat * coef
-        call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+        call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
         q(i,:,iMa_vap) = var / wgt
       end if
       ! Dust aerosol
@@ -210,7 +211,7 @@ contains
       !   bnd       = 0
       !   rhs       = 0
       !   var       = wgt * q(i,:,iMa_dst)
-      !   call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+      !   call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
       !   q(i,:,iMa_dst) = var / wgt
       ! end if
       ! if (iNb_dst > 0) then
@@ -218,7 +219,7 @@ contains
       !   bnd       = 0
       !   rhs       = 0
       !   var       = wgt * q(i,:,iNb_dst)
-      !   call pbl_solve(dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
+      !   call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
       !   q(i,:,iNb_dst) = var / wgt
       ! end if
       ! ------------------------------------------------------------------------
@@ -236,10 +237,11 @@ contains
 
   end subroutine gomars_v1_pbl_run
 
-  subroutine pbl_solve(dz, dz_lev, kdf, bnd, rhs, var)
+  subroutine pbl_solve(dt, dz, dz_lev, kdf, bnd, rhs, var)
 
     use math_mod
 
+    real(r8), intent(in   ) :: dt
     real(r8), intent(in   ) :: dz    (nlev  )
     real(r8), intent(in   ) :: dz_lev(nlev+1)
     real(r8), intent(in   ) :: kdf   (nlev+1)

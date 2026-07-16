@@ -147,7 +147,7 @@ contains
     integer iblk
 
     do iblk = 1, size(blocks)
-      call dp_coupling_d2p(blocks(iblk), 1)
+      call dp_coupling_d2p(blocks(iblk), blocks(iblk)%dstate(1))
     end do
 
     select case (physics_suite)
@@ -157,23 +157,21 @@ contains
 
   end subroutine physics_init_stage3
 
-  subroutine physics_run(block, itime, dt)
+  subroutine physics_run(block, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    integer, intent(in) :: itime
+    type(dstate_type), intent(in) :: dstate
     real(r8), intent(in) :: dt
 
     if (.not. time_is_alerted('phys')) return
 
     call perf_start('physics_run')
 
-    ! if (proc%is_root()) call log_notice('Run ' // to_upper(trim(physics_suite)) // ' physics.')
-
-    call dp_coupling_d2p(block, itime)
+    call dp_coupling_d2p(block, dstate)
 
     select case (physics_suite)
     case ('simple_physics:v6', 'simple_physics:kessler')
-      call simple_physics_run()
+      call simple_physics_run(dt)
 #ifdef HAS_CAM
     case ('cam')
       call cam_physics_run_stage1()
@@ -181,44 +179,45 @@ contains
       call cam_physics_run_stage2()
 #endif
     case ('gomars_v1')
-      call gomars_v1_run(curr_time)
+      call gomars_v1_run(curr_time, dt)
     end select
 
-    call dp_coupling_p2d(block, itime)
+    call dp_coupling_p2d(block, dstate, block%pdtend, dt)
 
     call perf_stop('physics_run')
 
   end subroutine physics_run
 
-  subroutine physics_update_uv(block, dstate, dt)
+  subroutine physics_update_uv(block, pdtend, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
+    type(pdtend_type), intent(inout) :: pdtend
     type(dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
     integer i, j, k
 
-    associate (mesh      => block%mesh         , &
-               dudt_phys => block%aux%dudt_phys, & ! in
-               dvdt_phys => block%aux%dvdt_phys, & ! in
-               u_lon     => dstate%u_lon       , & ! inout
-               v_lat     => dstate%v_lat       )   ! inout
-    call wait_halo(dudt_phys)
+    associate (mesh  => block%mesh  , &
+               dudt  => pdtend%dudt , & ! in
+               dvdt  => pdtend%dvdt , & ! in
+               u_lon => dstate%u_lon, & ! inout
+               v_lat => dstate%v_lat)   ! inout
+    call wait_halo(dudt)
     call wait_halo(u_lon)
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
         do i = mesh%half_ids, mesh%half_ide
-          u_lon%d(i,j,k) = u_lon%d(i,j,k) + dt * 0.5_r8 * (dudt_phys%d(i,j,k) + dudt_phys%d(i+1,j,k))
+          u_lon%d(i,j,k) = u_lon%d(i,j,k) + dt * 0.5_r8 * (dudt%d(i,j,k) + dudt%d(i+1,j,k))
         end do
       end do
     end do
     call fill_halo(u_lon, async=.true.)
-    call wait_halo(dvdt_phys)
+    call wait_halo(dvdt)
     call wait_halo(v_lat)
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%half_jds, mesh%half_jde
         do i = mesh%full_ids, mesh%full_ide
-          v_lat%d(i,j,k) = v_lat%d(i,j,k) + dt * 0.5_r8 * (dvdt_phys%d(i,j,k) + dvdt_phys%d(i,j+1,k))
+          v_lat%d(i,j,k) = v_lat%d(i,j,k) + dt * 0.5_r8 * (dvdt%d(i,j,k) + dvdt%d(i,j+1,k))
         end do
       end do
     end do
@@ -227,29 +226,30 @@ contains
 
   end subroutine physics_update_uv
 
-  subroutine physics_add_tend_uv(block, dtend)
+  subroutine physics_add_tend_uv(block, pdtend, dtend)
 
     type(latlon_block_type), intent(inout) :: block
+    type(pdtend_type), intent(inout) :: pdtend
     type(dtend_type), intent(inout) :: dtend
 
     integer i, j, k
 
-    associate (mesh      => block%mesh         , &
-               dudt_phys => block%aux%dudt_phys, & ! in
-               dvdt_phys => block%aux%dvdt_phys)   ! in
-    call wait_halo(dudt_phys)
+    associate (mesh => block%mesh , &
+               dudt => pdtend%dudt, & ! in
+               dvdt => pdtend%dvdt)   ! in
+    call wait_halo(dudt)
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
         do i = mesh%half_ids, mesh%half_ide
-          dtend%dudt%d(i,j,k) = dtend%dudt%d(i,j,k) + 0.5_r8 * (dudt_phys%d(i,j,k) + dudt_phys%d(i+1,j,k))
+          dtend%dudt%d(i,j,k) = dtend%dudt%d(i,j,k) + 0.5_r8 * (dudt%d(i,j,k) + dudt%d(i+1,j,k))
         end do
       end do
     end do
-    call wait_halo(dvdt_phys)
+    call wait_halo(dvdt)
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%half_jds, mesh%half_jde
         do i = mesh%full_ids, mesh%full_ide
-          dtend%dvdt%d(i,j,k) = dtend%dvdt%d(i,j,k) + 0.5_r8 * (dvdt_phys%d(i,j,k) + dvdt_phys%d(i,j+1,k))
+          dtend%dvdt%d(i,j,k) = dtend%dvdt%d(i,j,k) + 0.5_r8 * (dvdt%d(i,j,k) + dvdt%d(i,j+1,k))
         end do
       end do
     end do
@@ -257,23 +257,24 @@ contains
 
   end subroutine physics_add_tend_uv
 
-  subroutine physics_update_mgs(block, dstate, dt)
+  subroutine physics_update_mgs(block, pdtend, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
+    type(pdtend_type), intent(in) :: pdtend
     type(dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
     integer i, j
 
-    if (.not. block%aux%updated_ps) return
+    if (.not. block%pdtend%updated_mgs) return
 
-    associate (mesh  => block%mesh          , &
-               dpsdt => block%aux%dpsdt_phys, & ! in
-               mgs   => dstate%mgs          )   ! inout
+    associate (mesh   => block%mesh   , &
+               dmgsdt => pdtend%dmgsdt, & ! in
+               mgs    => dstate%mgs   )   ! inout
     call wait_halo(mgs)
     do j = mesh%full_jds, mesh%full_jde
       do i = mesh%full_ids, mesh%full_ide
-        mgs%d(i,j) = mgs%d(i,j) + dt * dpsdt%d(i,j)
+        mgs%d(i,j) = mgs%d(i,j) + dt * dmgsdt%d(i,j)
       end do
     end do
     call fill_halo(mgs)
@@ -284,20 +285,21 @@ contains
 
   end subroutine physics_update_mgs
 
-  subroutine physics_update_pt(block, dstate, dt)
+  subroutine physics_update_pt(block, pdtend, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
+    type(pdtend_type), intent(in) :: pdtend
     type(dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
     integer i, j, k
 
-    associate (mesh  => block%mesh          , &
-               dptdt => block%aux%dptdt_phys, & ! in
-               dmg   => dstate%dmg          , & ! in
-               pt    => dstate%pt           )   ! inout
+    associate (mesh  => block%mesh  , &
+               dptdt => pdtend%dptdt, & ! in
+               dmg   => dstate%dmg  , & ! in
+               pt    => dstate%pt   )   ! inout
     call wait_halo(pt)
-    if (block%aux%updated_pt) then
+    if (block%pdtend%updated_pt) then
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds, mesh%full_jde
           do i = mesh%full_ids, mesh%full_ide
@@ -312,20 +314,21 @@ contains
 
   end subroutine physics_update_pt
 
-  subroutine physics_add_tend_pt(block, dtend)
+  subroutine physics_add_tend_pt(block, pdtend, dtend)
 
     type(latlon_block_type), intent(in) :: block
+    type(pdtend_type), intent(in) :: pdtend
     type(dtend_type), intent(inout) :: dtend
 
     integer i, j, k
 
-    associate (mesh       => block%mesh          , &
-               dptdt_phys => block%aux%dptdt_phys)   ! in
-    if (block%aux%updated_pt) then
+    associate (mesh  => block%mesh  , &
+               dptdt => pdtend%dptdt)   ! in
+    if (block%pdtend%updated_pt) then
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds, mesh%full_jde
           do i = mesh%full_ids, mesh%full_ide
-            dtend%dptdt%d(i,j,k) = dtend%dptdt%d(i,j,k) + dptdt_phys%d(i,j,k)
+            dtend%dptdt%d(i,j,k) = dtend%dptdt%d(i,j,k) + dptdt%d(i,j,k)
           end do
         end do
       end do
@@ -334,24 +337,25 @@ contains
 
   end subroutine physics_add_tend_pt
 
-  subroutine physics_update_q(block, dstate, dt)
+  subroutine physics_update_q(block, pdtend, dstate, dt)
 
     type(latlon_block_type), intent(in) :: block
+    type(pdtend_type), intent(in) :: pdtend
     type(dstate_type), intent(in) :: dstate
     real(r8), intent(in) :: dt
 
     integer i, j, k, m
 
-    associate (mesh      => block%mesh         , &
-               dqdt_phys => block%aux%dqdt_phys, & ! in
-               dmg       => dstate%dmg         , & ! in
-               q         => tracers(block%id)%q)   ! inout
+    associate (mesh => block%mesh         , &
+               dqdt => pdtend%dqdt        , & ! in
+               dmg  => dstate%dmg         , & ! in
+               q    => tracers(block%id)%q)   ! inout
     do m = 1, ntracers
       call wait_halo(q, m)
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds, mesh%full_jde
           do i = mesh%full_ids, mesh%full_ide
-            q%d(i,j,k,m) = q%d(i,j,k,m) + dt * dqdt_phys%d(i,j,k,m) / dmg%d(i,j,k)
+            q%d(i,j,k,m) = q%d(i,j,k,m) + dt * dqdt%d(i,j,k,m) / dmg%d(i,j,k)
 #ifdef CHECK_TRACER
             if (q%d(i,j,k,m) < 0) then
               if (abs(q%d(i,j,k,m)) > 1.0e-16) then
@@ -385,17 +389,17 @@ contains
 
     select case (pdc_type)
     case (1)
-      call physics_update_uv (block, block%dstate(itime), dt)
-      call physics_update_mgs(block, block%dstate(itime), dt)
-      call physics_update_pt (block, block%dstate(itime), dt)
-      call physics_update_q  (block, block%dstate(itime), dt)
+      call physics_update_uv (block, block%pdtend, block%dstate(itime), dt)
+      call physics_update_mgs(block, block%pdtend, block%dstate(itime), dt)
+      call physics_update_pt (block, block%pdtend, block%dstate(itime), dt)
+      call physics_update_q  (block, block%pdtend, block%dstate(itime), dt)
     case (12)
-      call physics_update_uv (block, block%dstate(itime), dt)
-      call physics_update_mgs(block, block%dstate(itime), dt)
-      call physics_update_q  (block, block%dstate(itime), dt)
+      call physics_update_uv (block, block%pdtend, block%dstate(itime), dt)
+      call physics_update_mgs(block, block%pdtend, block%dstate(itime), dt)
+      call physics_update_q  (block, block%pdtend, block%dstate(itime), dt)
     case (31)
-      call physics_update_uv (block, block%dstate(itime), dt)
-      call physics_update_pt (block, block%dstate(itime), dt)
+      call physics_update_uv (block, block%pdtend, block%dstate(itime), dt)
+      call physics_update_pt (block, block%pdtend, block%dstate(itime), dt)
     end select
 
     call perf_stop('physics_update_after_dynamics')
@@ -414,9 +418,9 @@ contains
 
     select case (pass)
     case (forward_pass)
-      call physics_add_tend_pt(block, dtend)
+      call physics_add_tend_pt(block, block%pdtend, dtend)
     case (backward_pass)
-      call physics_add_tend_uv(block, dtend)
+      call physics_add_tend_uv(block, block%pdtend, dtend)
     end select
 
     call perf_stop('physics_add_tend_in_rk_substep')
@@ -437,13 +441,13 @@ contains
 
     select case (pdc_type)
     case (3)
-      call physics_update_uv (block, block%dstate(itime), dt)
-      call physics_update_mgs(block, block%dstate(itime), dt)
-      call physics_update_pt (block, block%dstate(itime), dt)
-      call physics_update_q  (block, block%dstate(itime), dt)
+      call physics_update_uv (block, block%pdtend, block%dstate(itime), dt)
+      call physics_update_mgs(block, block%pdtend, block%dstate(itime), dt)
+      call physics_update_pt (block, block%pdtend, block%dstate(itime), dt)
+      call physics_update_q  (block, block%pdtend, block%dstate(itime), dt)
     case (31, 32)
-      call physics_update_mgs(block, block%dstate(itime), dt)
-      call physics_update_q  (block, block%dstate(itime), dt)
+      call physics_update_mgs(block, block%pdtend, block%dstate(itime), dt)
+      call physics_update_q  (block, block%pdtend, block%dstate(itime), dt)
     end select
 
     call perf_stop('physics_update_after_physics')

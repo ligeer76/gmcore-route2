@@ -69,8 +69,6 @@ contains
     integer , intent(in) :: input_ngroup
     character(*), intent(in), optional :: model_root
 
-    dt         = dt_phys
-    dt_mp      = dt_phys / nsplit
     nlev       = mesh(1)%nlev
     nlayrad    = nlev + 1
     nlevrad    = nlev + 2
@@ -132,7 +130,7 @@ contains
           end do
         end do
       end if
-      call gomars_v1_diags(state, tend)
+      call gomars_v1_diags(state, tend, 0.0_r8)
       ! Initialize local time.
       do icol = 1, mesh%ncol
         state%local_time(icol) = mesh%lon(icol) / pi2 * 24
@@ -240,9 +238,10 @@ contains
 
   end subroutine gomars_v1_read_static_data
 
-  subroutine gomars_v1_run(time)
+  subroutine gomars_v1_run(time, dt)
 
     type(datetime_type), intent(in) :: time
+    real(r8), intent(in) :: dt
 
     integer iblk, icyc
     real(r8) ls
@@ -260,20 +259,20 @@ contains
       state%local_time = mod(state%local_time + (dt / mars_time_scale / 3600.0_r8), 24.0_r8)
       call gomars_v1_orbit_cosz     (state)
       call update_sfc_solar_flux    (state)
-      call gomars_v1_lsm_run        (state, tend)
-      call gomars_v1_orbit_cosz_avg (state)
-      call gomars_v1_co2cyc_run     (state, tend)
+      call gomars_v1_lsm_run        (state, tend, dt)
+      call gomars_v1_orbit_cosz_avg (state, dt)
+      call gomars_v1_co2cyc_run     (state, tend, dt)
       call interp_temperature       (state)
-      call gomars_v1_rad_run        (state)
-      call gomars_v1_pbl_run        (state)
+      call gomars_v1_rad_run        (state, dt)
+      call gomars_v1_pbl_run        (state, dt)
       call interp_temperature       (state)
       do icyc = 1, nsplit
         call gomars_v1_dustcyc_run  (state, dt / nsplit)
         call gomars_v1_mp_run       (state, dt / nsplit)
       end do
       call gomars_v1_cnvadj_run     (state)
-      call gomars_v1_damp_run       (state)
-      call gomars_v1_diags          (state, tend)
+      call gomars_v1_damp_run       (state, dt)
+      call gomars_v1_diags          (state, tend, dt)
       end associate
     end do
 
@@ -323,7 +322,9 @@ contains
 
   end subroutine gomars_v1_d2p
 
-  subroutine gomars_v1_p2d()
+  subroutine gomars_v1_p2d(dt)
+
+    real(r8), intent(in) :: dt
 
     integer iblk, i, k, m
 
@@ -353,10 +354,11 @@ contains
 
   end subroutine gomars_v1_p2d
 
-  subroutine gomars_v1_diags(state, tend)
+  subroutine gomars_v1_diags(state, tend, dt)
 
     type(gomars_v1_state_type), intent(inout) :: state
     type(gomars_v1_tend_type), intent(in) :: tend
+    real(r8), intent(in) :: dt
 
     integer i, k
 

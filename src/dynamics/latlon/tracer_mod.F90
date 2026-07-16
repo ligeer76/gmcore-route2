@@ -88,7 +88,7 @@ contains
 
     do iblk = 1, size(blocks)
       ! Allocate physics tendency arrays for dynamics.
-      call blocks(iblk)%aux%init_phys(blocks(iblk)%filter_mesh, blocks(iblk)%filter_halo, blocks(iblk)%mesh, blocks(iblk)%halo)
+      call blocks(iblk)%pdtend%init(slow_pass, blocks(iblk)%filter_mesh, blocks(iblk)%filter_halo, blocks(iblk)%mesh, blocks(iblk)%halo)
     end do
 
   end subroutine tracer_init_stage2

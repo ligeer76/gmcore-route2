@@ -22,6 +22,7 @@ module dynamics_types_mod
 
   public dstate_type
   public dtend_type
+  public pdtend_type
   public static_type
   public aux_array_type
 
@@ -87,6 +88,26 @@ module dynamics_types_mod
     procedure :: clear       => dtend_clear
     final dtend_final
   end type dtend_type
+
+  type pdtend_type
+    integer :: pass = 0
+    type(array_type) fields
+    logical updated_u
+    type(latlon_field3d_type) dudt
+    logical updated_v
+    type(latlon_field3d_type) dvdt
+    logical updated_pt
+    type(latlon_field3d_type) dptdt
+    logical updated_mgs
+    type(latlon_field2d_type) dmgsdt
+    logical, allocatable :: updated_q(:)
+    type(latlon_field4d_type) dqdt
+  contains
+    procedure :: init        => pdtend_init
+    procedure :: reset_flags => pdtend_reset_flags
+    procedure :: clear       => pdtend_clear
+    final pdtend_final
+  end type pdtend_type
 
   type static_type
     type(array_type) fields
@@ -161,17 +182,6 @@ module dynamics_types_mod
     type(latlon_field3d_type) dmf         ! Mass flux divergence on full level (Pa s-1)
     type(latlon_field3d_type) dmf_lev     ! Mass flux divergence on half level (Pa s-1)
     type(latlon_field3d_type) omg         ! Vertical pressure velocity (Pa s-1)
-    ! Tendencies from physics
-    logical updated_u
-    type(latlon_field3d_type) dudt_phys
-    logical updated_v
-    type(latlon_field3d_type) dvdt_phys
-    logical updated_pt
-    type(latlon_field3d_type) dptdt_phys
-    logical updated_ps
-    type(latlon_field2d_type) dpsdt_phys
-    logical, allocatable :: updated_q(:)
-    type(latlon_field4d_type) dqdt_phys
     ! Tendencies from damping processes
     type(latlon_field3d_type) dudt_damp
     type(latlon_field3d_type) dvdt_damp
@@ -191,9 +201,8 @@ module dynamics_types_mod
     type(latlon_field3d_type) adv_w_lev
     type(latlon_field3d_type) adv_gz_lev
   contains
-    procedure :: init      => aux_array_init
-    procedure :: init_phys => aux_array_init_phys
-    procedure :: clear     => aux_array_clear
+    procedure :: init  => aux_array_init
+    procedure :: clear => aux_array_clear
     final aux_array_final
   end type aux_array_type
 
@@ -744,6 +753,121 @@ contains
     call this%clear()
 
   end subroutine dtend_final
+
+  subroutine pdtend_init(this, pass, filter_mesh, filter_halo, mesh, halo)
+
+    class(pdtend_type), intent(inout) :: this
+    integer, intent(in) :: pass
+    type(latlon_mesh_type), intent(in) :: filter_mesh
+    type(latlon_halo_type), intent(in) :: filter_halo(:)
+    type(latlon_mesh_type), intent(in) :: mesh
+    type(latlon_halo_type), intent(in) :: halo(:)
+
+    call this%clear()
+
+    this%pass = pass
+    call append_field(this%fields                                            , &
+      name              ='dudt_phys_pass'//to_str(this%pass)                 , &
+      long_name         ='Physics tendency of u'                             , &
+      units             ='m s-2'                                             , &
+      loc               ='lon'                                               , &
+      mesh              =mesh                                                , &
+      halo              =halo                                                , &
+      output            ='h1'                                                , &
+      restart           =.true.                                              , &
+      field             =this%dudt                                           )
+    call append_field(this%fields                                            , &
+      name              ='dvdt_phys_pass'//to_str(this%pass)                 , &
+      long_name         ='Physics tendency of v'                             , &
+      units             ='m s-2'                                             , &
+      loc               ='lat'                                               , &
+      mesh              =mesh                                                , &
+      halo              =halo                                                , &
+      output            ='h1'                                                , &
+      restart           =.true.                                              , &
+      field             =this%dvdt                                           )
+    call append_field(this%fields                                            , &
+      name              ='dptdt_phys_pass'//to_str(this%pass)                , &
+      long_name         ='Physics tendency of pt'                            , &
+      units             ='K s-1'                                             , &
+      loc               ='cell'                                              , &
+      mesh              =mesh                                                , &
+      halo              =halo                                                , &
+      output            ='h1'                                                , &
+      restart           =.true.                                              , &
+      field             =this%dptdt                                          )
+    call append_field(this%fields                                            , &
+      name              ='dmgsdt_phys_pass'//to_str(this%pass)               , &
+      long_name         ='Physics tendency of mgs'                           , &
+      units             ='Pa s-1'                                            , &
+      loc               ='cell'                                              , &
+      mesh              =filter_mesh                                         , &
+      halo              =filter_halo                                         , &
+      output            ='h1'                                                , &
+      restart           =.true.                                              , &
+      field             =this%dmgsdt                                         )
+    call append_field(this%fields                                            , &
+      name              ='dqdt_phys_pass'//to_str(this%pass)                 , &
+      long_name         ='Physics tendency of q'                             , &
+      units             ='kg kg-1 s-1'                                       , &
+      loc               ='cell'                                              , &
+      mesh              =mesh                                                , &
+      halo              =halo                                                , &
+      dim4_name         ='tracers'                                           , &
+      dim4_size         =ntracers                                            , &
+      var4_names        =tracer_names                                        , &
+      output            ='h1'                                                , &
+      restart           =.true.                                              , &
+      field             =this%dqdt                                           )
+    if (allocated(this%updated_q)) deallocate(this%updated_q)
+    allocate(this%updated_q(ntracers))
+
+  end subroutine pdtend_init
+
+  subroutine pdtend_reset_flags(this)
+
+    class(pdtend_type), intent(inout) :: this
+
+    this%updated_u   = .false.
+    this%updated_v   = .false.
+    this%updated_pt  = .false.
+    this%updated_mgs = .false.
+    if (allocated(this%updated_q)) this%updated_q = .false.
+
+  end subroutine pdtend_reset_flags
+
+  subroutine pdtend_clear(this)
+
+    class(pdtend_type), intent(inout) :: this
+
+    class(*), pointer :: field
+    integer i
+
+    this%pass        = 0
+    do i = 1, this%fields%size
+      field => this%fields%value_at(i)
+      select type (field)
+      type is (latlon_field2d_type)
+        call field%clear()
+      type is (latlon_field3d_type)
+        call field%clear()
+      type is (latlon_field4d_type)
+        call field%clear()
+      end select
+    end do
+    call this%reset_flags()
+    if (allocated(this%updated_q)) deallocate(this%updated_q)
+    call this%fields%clear()
+
+  end subroutine pdtend_clear
+
+  subroutine pdtend_final(this)
+
+    type(pdtend_type), intent(inout) :: this
+
+    call this%clear()
+
+  end subroutine pdtend_final
 
   subroutine static_init_stage1(this, filter_mesh, filter_halo, mesh, halo)
 
@@ -1459,6 +1583,54 @@ contains
         restart         =.false.                                             , &
         field           =this%omg                                            )
     end if
+    if (use_laplace_damp .or. use_smag_damp) then
+      call append_field(this%fields                                          , &
+        name            ='dudt_damp'                                         , &
+        long_name       ='Tendency of zonal wind due to damping'             , &
+        units           ='m s-2'                                             , &
+        loc             ='lon'                                               , &
+        mesh            =filter_mesh                                         , &
+        halo            =filter_halo                                         , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%dudt_damp                                      )
+    end if
+    if (use_laplace_damp .or. use_smag_damp) then
+      call append_field(this%fields                                          , &
+        name            ='dvdt_damp'                                         , &
+        long_name       ='Tendency of meridional wind due to damping'        , &
+        units           ='m s-2'                                             , &
+        loc             ='lat'                                               , &
+        mesh            =filter_mesh                                         , &
+        halo            =filter_halo                                         , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%dvdt_damp                                      )
+    end if
+    if ((use_laplace_damp .or. use_smag_damp) .and. nonhydrostatic) then
+      call append_field(this%fields                                          , &
+        name            ='dwdt_damp'                                         , &
+        long_name       ='Tendency of vertical wind due to damping'          , &
+        units           ='m s-2'                                             , &
+        loc             ='lev'                                               , &
+        mesh            =filter_mesh                                         , &
+        halo            =filter_halo                                         , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%dwdt_damp                                      )
+    end if
+    if (use_smag_damp) then
+      call append_field(this%fields                                          , &
+        name            ='dptdt_damp'                                        , &
+        long_name       ='Tendency of temperature due to damping'            , &
+        units           ='K s-1'                                             , &
+        loc             ='cell'                                              , &
+        mesh            =filter_mesh                                         , &
+        halo            =filter_halo                                         , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%dptdt_damp                                     )
+    end if
     if (pgf_scheme == 'ptb') then
       call append_field(this%fields                                          , &
         name            ='p_ptb'                                             , &
@@ -1576,123 +1748,6 @@ contains
 
   end subroutine aux_array_init
 
-  subroutine aux_array_init_phys(this, filter_mesh, filter_halo, mesh, halo)
-
-    class(aux_array_type), intent(inout) :: this
-    type(latlon_mesh_type), intent(in), target :: filter_mesh
-    type(latlon_halo_type), intent(in), target :: filter_halo(:)
-    type(latlon_mesh_type), intent(in), target :: mesh
-    type(latlon_halo_type), intent(in), target :: halo(:)
-
-    if (physics_suite /= 'N/A' .and. physics_suite /= '') then
-      call append_field(this%fields                                          , &
-        name            ='dudt_phys'                                         , &
-        long_name       ='Physics tendency of u'                             , &
-        units           ='m s-2'                                             , &
-        loc             ='cell'                                              , &
-        mesh            =mesh                                                , &
-        halo            =halo                                                , &
-        output          ='h1'                                                , &
-        restart         =.true.                                              , &
-        field           =this%dudt_phys                                      )
-      call append_field(this%fields                                          , &
-        name            ='dvdt_phys'                                         , &
-        long_name       ='Physics tendency of v'                             , &
-        units           ='m s-2'                                             , &
-        loc             ='cell'                                              , &
-        mesh            =mesh                                                , &
-        halo            =halo                                                , &
-        output          ='h1'                                                , &
-        restart         =.true.                                              , &
-        field           =this%dvdt_phys                                      )
-      call append_field(this%fields                                          , &
-        name            ='dptdt_phys'                                        , &
-        long_name       ='Physics tendency of pt'                            , &
-        units           ='K s-1'                                             , &
-        loc             ='cell'                                              , &
-        mesh            =mesh                                                , &
-        halo            =halo                                                , &
-        output          ='h1'                                                , &
-        restart         =.true.                                              , &
-        field           =this%dptdt_phys                                     )
-      call append_field(this%fields                                          , &
-        name            ='dpsdt_phys'                                        , &
-        long_name       ='Physics tendency of ps'                            , &
-        units           ='Pa s-1'                                            , &
-        loc             ='cell'                                              , &
-        mesh            =filter_mesh                                         , &
-        halo            =filter_halo                                         , &
-        output          ='h1'                                                , &
-        restart         =.true.                                              , &
-        field           =this%dpsdt_phys                                     )
-      call append_field(this%fields                                          , &
-        name            ='dqdt_phys'                                         , &
-        long_name       ='Physics tendency of q'                             , &
-        units           ='kg kg-1 s-1'                                       , &
-        loc             ='cell'                                              , &
-        mesh            =mesh                                                , &
-        halo            =halo                                                , &
-        dim4_name       ='tracers'                                           , &
-        dim4_size       =ntracers                                            , &
-        var4_names      =tracer_names                                        , &
-        output          ='h1'                                                , &
-        restart         =.true.                                              , &
-        field           =this%dqdt_phys                                      )
-      if (allocated(this%updated_q)) deallocate(this%updated_q)
-      allocate(this%updated_q(ntracers))
-    end if
-
-    if (use_laplace_damp .or. use_div_damp .or. use_smag_damp) then
-      call append_field(this%fields                                          , &
-        name            ='dudt_damp'                                         , &
-        long_name       ='Tendency of zonal wind due to damping'             , &
-        units           ='m s-2'                                             , &
-        loc             ='lon'                                               , &
-        mesh            =filter_mesh                                         , &
-        halo            =filter_halo                                         , &
-        output          ='h1'                                                , &
-        restart         =.false.                                             , &
-        field           =this%dudt_damp                                      )
-    end if
-    if (use_laplace_damp .or. use_div_damp .or. use_vor_damp .or. use_smag_damp) then
-      call append_field(this%fields                                          , &
-        name            ='dvdt_damp'                                         , &
-        long_name       ='Tendency of meridional wind due to damping'        , &
-        units           ='m s-2'                                             , &
-        loc             ='lat'                                               , &
-        mesh            =filter_mesh                                         , &
-        halo            =filter_halo                                         , &
-        output          ='h1'                                                , &
-        restart         =.false.                                             , &
-        field           =this%dvdt_damp                                      )
-    end if
-    if ((use_laplace_damp .or. use_smag_damp) .and. nonhydrostatic) then
-      call append_field(this%fields                                          , &
-        name            ='dwdt_damp'                                         , &
-        long_name       ='Tendency of vertical wind due to damping'          , &
-        units           ='m s-2'                                             , &
-        loc             ='lev'                                               , &
-        mesh            =filter_mesh                                         , &
-        halo            =filter_halo                                         , &
-        output          ='h1'                                                , &
-        restart         =.false.                                             , &
-        field           =this%dwdt_damp                                      )
-    end if
-    if (use_smag_damp) then
-      call append_field(this%fields                                          , &
-        name            ='dptdt_damp'                                        , &
-        long_name       ='Tendency of temperature due to damping'            , &
-        units           ='K s-1'                                             , &
-        loc             ='cell'                                              , &
-        mesh            =filter_mesh                                         , &
-        halo            =filter_halo                                         , &
-        output          ='h1'                                                , &
-        restart         =.false.                                             , &
-        field           =this%dptdt_damp                                     )
-    end if
-
-  end subroutine aux_array_init_phys
-
   subroutine aux_array_clear(this)
 
     class(aux_array_type), intent(inout) :: this
@@ -1711,7 +1766,6 @@ contains
         call field%clear()
       end select
     end do
-    if (allocated(this%updated_q)) deallocate(this%updated_q)
     call this%fields%clear()
 
   end subroutine aux_array_clear

@@ -423,9 +423,10 @@ contains
 
   end subroutine gomars_v1_rad_final
 
-  subroutine gomars_v1_rad_run(state)
+  subroutine gomars_v1_rad_run(state, dt)
 
     type(gomars_v1_state_type), intent(inout) :: state
+    real(r8), intent(in) :: dt
 
     integer i, k
     real(r8) nfluxtopv, diffvt

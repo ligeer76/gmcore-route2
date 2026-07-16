@@ -302,7 +302,7 @@ contains
         if (baroclinic) then
           do iblk = 1, size(blocks)
             call prepare_physics(blocks(iblk), old)
-            call physics_run(blocks(iblk), old, dt_phys)
+            call physics_run(blocks(iblk), blocks(iblk)%dstate(old), dt_phys)
             call physics_update_after_physics(blocks(iblk), old, dt_phys)
           end do
         end if

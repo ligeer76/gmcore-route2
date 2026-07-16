@@ -108,10 +108,6 @@ module gomars_v1_const_mod
   real(r8) tsat_strat
   ! Reference surface pressure (Pa)
   real(r8) psl
-  ! Physics time step (s)
-  real(r8) dt
-  ! Time step for microphysics (s)
-  real(r8) dt_mp
   ! Amount of surface ice required to change albedo (kg m-2)
   real(r8) icethresh_kgm2
 

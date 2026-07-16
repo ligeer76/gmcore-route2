@@ -72,6 +72,9 @@ module const_mod
   integer, parameter :: forward_pass  = 1
   integer, parameter :: backward_pass = 2
 
+  integer, parameter :: slow_pass     = 3
+  integer, parameter :: fast_pass     = 4
+
   integer            :: total_substeps = 0
 
   real(r8)           :: min_lon

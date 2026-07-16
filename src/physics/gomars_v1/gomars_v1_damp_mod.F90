@@ -59,9 +59,10 @@ contains
 
   end subroutine gomars_v1_damp_final
 
-  subroutine gomars_v1_damp_run(state)
+  subroutine gomars_v1_damp_run(state, dt)
 
     type(gomars_v1_state_type), intent(inout) :: state
+    real(r8), intent(in) :: dt
 
     integer i, k
     real(r8) rkei, rkef
