@@ -310,7 +310,6 @@ contains
           call diagnose(blocks, old)
           if (proc%is_root()) call log_print_diag(curr_time%isoformat())
         end if
-        call blocks(1)%accum(old)
       else
         call time_advance(dt_dyn)
       end if

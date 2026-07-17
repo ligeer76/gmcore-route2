@@ -294,7 +294,6 @@ target_sources(gmcore PRIVATE
   src/prepare/readers/openmars_reader_mod.F90
   src/prepare/readers/topo_reader_mod.F90
   src/prepare/vert_interp_mod.F90
-  src/utils/accum_mod.F90
   src/utils/const_mod.F90
   src/utils/array_utils_mod.F90
   src/utils/formula_mod.F90

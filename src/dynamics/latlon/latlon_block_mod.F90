@@ -10,7 +10,6 @@ module latlon_block_mod
   use physics_types_mod
   use latlon_adv_batch_mod
   use filter_types_mod
-  use accum_mod
 
   implicit none
 
@@ -25,7 +24,6 @@ module latlon_block_mod
   public latlon_dstate_type
   public latlon_dtend_type
   public latlon_pdtend_type
-  public accum_type
 
   type latlon_block_type
     integer id
@@ -44,12 +42,10 @@ module latlon_block_mod
     type(filter_type) small_filter
     type(latlon_halo_type), allocatable :: filter_halo(:)
     type(latlon_halo_type), allocatable :: halo(:)
-    type(array_type) accum_list
   contains
     procedure :: init_stage1 => latlon_block_init_stage1
     procedure :: init_stage2 => latlon_block_init_stage2
     procedure :: clear => latlon_block_clear
-    procedure :: accum => latlon_block_accum
     final :: latlon_block_final
   end type latlon_block_type
 
@@ -66,72 +62,12 @@ contains
     integer, intent(in) :: jds
     integer, intent(in) :: jde
 
-    type(accum_type) accum
-    integer cell_dims(3)
-
     this%id = id
 
     call this%filter_mesh%init_from_parent(global_mesh, this%id, ids, ide, jds, jde)
     call this%mesh%init_from_parent(global_mesh, this%id, ids, ide, jds, jde)
     call this%big_filter%init(this%filter_mesh, 'big_filter')
     call this%small_filter%init(this%filter_mesh, 'small_filter')
-
-    cell_dims = [this%mesh%full_nlon,this%mesh%full_nlat,this%mesh%full_nlev]
-    call accum%init(                                &
-      name='daily_avg_t'                          , &
-      units='K'                                   , &
-      long_name='Daily averaged temperature'      , &
-      from='dstate'                               , &
-      var_name='t'                                , &
-      freq=freq_daily                             , &
-      stat=stat_avg                               , &
-      array_shape=cell_dims                       , &
-      active=.false.)
-    call this%accum_list%append(accum)
-    call accum%init(                                &
-      name='daily_max_t'                          , &
-      units='K'                                   , &
-      long_name='Daily maximum temperature'       , &
-      from='dstate'                               , &
-      var_name='t'                                , &
-      freq=freq_daily                             , &
-      stat=stat_max                               , &
-      array_shape=cell_dims                       , &
-      active=.false.)
-    call this%accum_list%append(accum)
-    call accum%init(                                &
-      name='daily_min_t'                          , &
-      units='K'                                   , &
-      long_name='Daily minimum temperature'       , &
-      from='dstate'                               , &
-      var_name='t'                                , &
-      freq=freq_daily                             , &
-      stat=stat_min                               , &
-      array_shape=cell_dims                       , &
-      active=.false.)
-    call this%accum_list%append(accum)
-    call accum%init(                                &
-      name='daily_avg_u'                          , &
-      units='m s-1'                               , &
-      long_name='Daily averaged u-component speed', &
-      from='dstate'                               , &
-      var_name='u'                                , &
-      freq=freq_daily                             , &
-      stat=stat_avg                               , &
-      array_shape=cell_dims                       , &
-      active=.false.)
-    call this%accum_list%append(accum)
-    call accum%init(                                &
-      name='daily_avg_v'                          , &
-      units='m s-1'                               , &
-      long_name='Daily averaged v-component speed', &
-      from='dstate'                               , &
-      var_name='v'                                , &
-      freq=freq_daily                             , &
-      stat=stat_avg                               , &
-      array_shape=cell_dims                       , &
-      active=.false.)
-    call this%accum_list%append(accum)
 
   end subroutine latlon_block_init_stage1
 
@@ -183,7 +119,6 @@ contains
     call this%adv_batch_bg%clear()
     call this%adv_batch_pt%clear()
     call this%adv_batch_nh%clear()
-    call this%accum_list  %clear()
     if (allocated(this%dstate     )) then
       do i = 1, size(this%dstate)
         call this%dstate(i)     %clear()
@@ -210,39 +145,6 @@ contains
     end if
 
   end subroutine latlon_block_clear
-
-  subroutine latlon_block_accum(this, itime)
-
-    class(latlon_block_type), intent(inout) :: this
-    integer, intent(in) :: itime
-
-    class(*), pointer :: accum
-    integer i, is, ie, js, je, ks, ke
-
-    is = this%mesh%full_ids; ie = this%mesh%full_ide
-    js = this%mesh%full_jds; je = this%mesh%full_jde
-    ks = this%mesh%full_kds; ke = this%mesh%full_kde
-
-    do i = 1, this%accum_list%size
-      accum => this%accum_list%value_at(i)
-      select type (accum)
-      type is (accum_type)
-        if (.not. accum%active) cycle
-        select case (accum%from)
-        case ('dstate')
-          select case (accum%var_name)
-          case ('t')
-            call accum%accum_run_3d(this%aux%t%d(is:ie,js:je,ks:ke))
-          case ('u')
-            call accum%accum_run_3d(this%aux%u%d(is:ie,js:je,ks:ke))
-          case ('v')
-            call accum%accum_run_3d(this%aux%v%d(is:ie,js:je,ks:ke))
-          end select
-        end select
-      end select
-    end do
-
-  end subroutine latlon_block_accum
 
   subroutine latlon_block_final(this)
 
