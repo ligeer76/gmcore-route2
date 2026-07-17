@@ -12,14 +12,17 @@ module latlon_parallel_types_mod
   use mpi
   use namelist_mod
   use math_mod
+  use parallel_types_mod
 
   implicit none
 
   private
 
   public zonal_circle_type
-  public process_type
+  public latlon_proc_type
   public proc
+  public proc_type_model
+  public proc_type_io
 
   integer, public :: cart_dim_lon = 1
   integer, public :: cart_dim_lat = 2
@@ -31,8 +34,6 @@ module latlon_parallel_types_mod
   integer, public, parameter :: south_east = 6
   integer, public, parameter :: north_west = 7
   integer, public, parameter :: north_east = 8
-  integer, public, parameter :: proc_type_model = 1
-  integer, public, parameter :: proc_type_io    = 2
 
   type zonal_circle_type
     integer :: group       = MPI_GROUP_NULL
@@ -50,29 +51,19 @@ module latlon_parallel_types_mod
     final :: zonal_circle_final
   end type zonal_circle_type
 
-  type process_neighbor_type
+  type latlon_proc_ngb_type
     integer :: id      = MPI_PROC_NULL
     integer :: cart_id = MPI_PROC_NULL
     integer :: orient  = 0
     integer :: lon_hw  = 0
-  end type process_neighbor_type
+  end type latlon_proc_ngb_type
 
-  type process_type
-    integer :: comm           = MPI_COMM_NULL          ! Top MPI communicator
-    integer :: comm_model     = MPI_COMM_NULL          ! MPI communicator for model computation
-    integer :: comm_io        = MPI_COMM_NULL          ! MPI communicator for IO
+  type, extends(proc_type) :: latlon_proc_type
     integer :: cart_comm      = MPI_COMM_NULL
-    integer :: group          = MPI_GROUP_NULL
     integer :: cart_group     = MPI_GROUP_NULL
     integer :: cart_dims(2)   = 0
     integer :: cart_coords(2) = 0
-    integer :: id_model       = MPI_PROC_NULL          ! MPI process ID for model computation
-    integer :: id_io          = MPI_PROC_NULL          ! MPI process ID for IO
-    integer :: np_model       = 0                      ! Number of model processes
-    integer :: np_io          = 0                      ! Number of IO processes
     integer :: cart_id        = MPI_PROC_NULL          ! MPI process ID in cart_comm
-    integer :: type           = proc_type_model        ! Process type (model, io, etc.)
-    integer idom                                       ! Nest domain index (root domain is 1)
     integer nlon
     integer nlat
     integer :: ids            = 1
@@ -80,31 +71,27 @@ module latlon_parallel_types_mod
     integer :: jds            = 1
     integer :: jde            = 1
     type(zonal_circle_type) zonal_circle
-    type(process_neighbor_type), allocatable :: ngb(:) ! Neighbor processes
+    type(latlon_proc_ngb_type), allocatable :: ngb(:) ! Neighbor processes
     ! Decomposition information
     integer, allocatable :: grid_proc_idmap(:,:) ! Map of grid points to process IDs
     integer, allocatable :: global_grid_id(:,:)  ! Global grid point IDs
     integer, allocatable :: local_grid_id(:,:)   ! Local grid point IDs
-    character(30) :: hostname = ''
 
     integer decomp_type
     integer decomp_loc
   contains
-    procedure :: is_root => process_is_root
-    procedure :: is_model => process_is_model
-    procedure :: is_io => process_is_io
-    procedure :: clear => process_clear
-    final :: process_final
-  end type process_type
+    procedure :: clear => latlon_proc_clear
+    final latlon_proc_final
+  end type latlon_proc_type
 
-  type(process_type) proc
+  type(latlon_proc_type), target :: proc
 
 contains
 
   subroutine zonal_circle_init(this, proc)
 
     class(zonal_circle_type), intent(inout) :: this
-    type(process_type), intent(in) :: proc
+    type(latlon_proc_type), intent(in) :: proc
 
     integer ierr, i, local_nlon, local_ids, local_ide
     integer cart_coords(2), west_cart_id, east_cart_id, tmp_id(1)
@@ -222,33 +209,9 @@ contains
 
   end subroutine zonal_circle_final
 
-  pure logical function process_is_root(this) result(res)
+  subroutine latlon_proc_clear(this)
 
-    class(process_type), intent(in) :: this
-
-    res = this%id_model == 0
-
-  end function process_is_root
-
-  pure logical function process_is_model(this) result(res)
-
-    class(process_type), intent(in) :: this
-
-    res = this%type == proc_type_model
-
-  end function process_is_model
-
-  pure logical function process_is_io(this) result(res)
-
-    class(process_type), intent(in) :: this
-
-    res = this%type == proc_type_io
-
-  end function process_is_io
-
-  subroutine process_clear(this)
-
-    class(process_type), intent(inout) :: this
+    class(latlon_proc_type), intent(inout) :: this
 
     integer ierr
 
@@ -266,14 +229,14 @@ contains
       call MPI_COMM_FREE (this%comm_io   , ierr)
     end if
 
-  end subroutine process_clear
+  end subroutine latlon_proc_clear
 
-  subroutine process_final(this)
+  subroutine latlon_proc_final(this)
 
-    type(process_type), intent(inout) :: this
+    type(latlon_proc_type), intent(inout) :: this
 
     call this%clear()
 
-  end subroutine process_final
+  end subroutine latlon_proc_final
 
 end module latlon_parallel_types_mod

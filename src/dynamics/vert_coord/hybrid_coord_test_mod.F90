@@ -12,6 +12,7 @@ module hybrid_coord_test_mod
   use flogger
   use const_mod
   use namelist_mod
+  use process_mod
 
   implicit none
 
@@ -46,7 +47,7 @@ contains
     real(r8), intent(out) :: hybi(16)
 
     if (nlev /= 15) then
-      call log_error('nlev should be 15 in namelist!')
+      call log_error('nlev should be 15 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [                      &
@@ -98,7 +99,7 @@ contains
     real(r8), intent(out) :: hybi(16)
 
     if (nlev /= 15) then
-      call log_error('nlev should be 15 in namelist!')
+      call log_error('nlev should be 15 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [               &
@@ -150,7 +151,7 @@ contains
     real(r8), intent(out) :: hybi(27)
 
     if (nlev /= 26) then
-      call log_error('nlev should be 26 in namelist!')
+      call log_error('nlev should be 26 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [0.002194067  , & !  1
@@ -221,7 +222,7 @@ contains
     real(r8), intent(out) :: hybi(31)
 
     if (nlev /= 30) then
-      call log_error('nlev should be 30 in namelist!')
+      call log_error('nlev should be 30 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [                    &
@@ -303,7 +304,7 @@ contains
     real(r8), intent(out) :: hybi(27)
 
     if (nlev /= 26) then
-      call log_error('nlev should be 26 in namelist!')
+      call log_error('nlev should be 26 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [              &
@@ -375,7 +376,7 @@ contains
     real(r8), intent(out) :: hybi(33)
 
     if (nlev /= 32) then
-      call log_error('nlev should be 32 in namelist!')
+      call log_error('nlev should be 32 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [              &
@@ -459,7 +460,7 @@ contains
     real(r8), intent(out) :: hybi(61)
 
     if (nlev /= 60) then
-      call log_error('nlev should be 60 in namelist!')
+      call log_error('nlev should be 60 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [ &
@@ -541,7 +542,7 @@ contains
     real(r8), intent(out) :: hybi(65)
 
     if (nlev /= 64) then
-      call log_error('nlev should be 64 in namelist!')
+      call log_error('nlev should be 64 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [          &
@@ -688,7 +689,7 @@ contains
     real(r8), intent(out) :: hybi(41)
 
     if (nlev /= 40) then
-      call log_error('nlev should be 40 in namelist!')
+      call log_error('nlev should be 40 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [                  &
@@ -791,7 +792,7 @@ contains
     real(r8), intent(out) :: hybi(41)
 
     if (nlev /= 40) then
-      call log_error('nlev should be 40 in namelist!')
+      call log_error('nlev should be 40 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [                  &
@@ -893,7 +894,7 @@ contains
     real(r8), intent(out) :: hybi(61)
 
     if (nlev /= 60) then
-      call log_error('nlev should be 60 in namelist!')
+      call log_error('nlev should be 60 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [                   &
@@ -1036,7 +1037,7 @@ contains
     real(r8), intent(out) :: hybi(61)
 
     if (nlev /= 60) then
-      call log_error('nlev should be 60 in namelist!')
+      call log_error('nlev should be 60 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [                   &
@@ -1178,7 +1179,7 @@ contains
     real(r8), intent(out) :: hybi(11)
 
     if (nlev /= 10) then
-      call log_error('nlev should be 10 in namelist!')
+      call log_error('nlev should be 10 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [                  &
@@ -1220,7 +1221,7 @@ contains
     real(r8), intent(out) :: hybi(6)
 
     if (nlev /= 5) then
-      call log_error('nlev should be 5 in namelist!')
+      call log_error('nlev should be 5 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [  &
@@ -1254,7 +1255,7 @@ contains
     real(r8), intent(out) :: hybi(71)
 
     if (nlev /= 70) then
-      call log_error('nlev should be 70 in namelist!')
+      call log_error('nlev should be 70 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [                &
@@ -1416,7 +1417,7 @@ contains
     real(r8), intent(out) :: hybi(33)
 
     if (nlev /= 32) then
-      call log_error('nlev should be 32 in namelist!')
+      call log_error('nlev should be 32 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [                &
@@ -1502,7 +1503,7 @@ contains
     real(r8), intent(out) :: hybi(31)
 
     if (nlev /= 30) then
-      call log_error('nlev should be 30 in namelist!')
+      call log_error('nlev should be 30 in namelist!', pid=proc%id_model)
     end if
 
     hyai = [                &

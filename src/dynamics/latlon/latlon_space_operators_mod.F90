@@ -17,7 +17,7 @@ module latlon_space_operators_mod
   use latlon_field_types_mod
   use latlon_operators_mod
   use latlon_interp_mod
-  use latlon_process_mod, only: latlon_process_stop
+  use process_mod, only: process_stop
   use formula_mod
   use namelist_mod
   use tracer_mod
@@ -647,7 +647,7 @@ contains
               print *, 'mgs(i,j) =', dstate%mgs%d(i,j)
               print *, mesh%full_lon_deg(i), '(', to_str(i), ')', mesh%full_lat_deg(j), '(', to_str(j), ')', k
               call log_warning('The dry-air weight levels are not monotonic!', __FILE__, __LINE__)
-              call latlon_process_stop(1)
+              call process_stop(1)
             end if
           end do
         end do

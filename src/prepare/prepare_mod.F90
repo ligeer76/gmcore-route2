@@ -11,8 +11,8 @@ module prepare_mod
 
   use const_mod
   use namelist_mod
-  use latlon_parallel_mod
-  use latlon_process_mod
+  use latlon_parallel_mod, only: fill_halo
+  use process_mod
   use latlon_block_mod
   use topo_reader_mod
   use latlon_topo_mod

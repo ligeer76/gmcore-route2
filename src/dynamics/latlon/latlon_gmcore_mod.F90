@@ -24,12 +24,12 @@ module latlon_gmcore_mod
   use string
   use const_mod
   use namelist_mod
-  use latlon_parallel_mod
-  use latlon_process_mod
+  use process_mod
+  use latlon_parallel_mod, only: fill_halo, wait_halo, global_sum
   use time_mod, old => old_time_idx, new => new_time_idx
   use latlon_history_mod
   use latlon_restart_mod
-  use prepare_mod
+  use prepare_mod, only: prepare_run
   use latlon_block_mod
   use vert_coord_mod
   use latlon_time_schemes_mod
@@ -64,7 +64,6 @@ module latlon_gmcore_mod
   public latlon_block_type
   public latlon_dstate_type
   public latlon_dtend_type
-  public proc
 
   procedure(space_operators_interface), pointer :: operators
 
@@ -100,7 +99,7 @@ contains
     call const_init(planet)
     call time_scheme_init()
     call time_init(dt_dyn)
-    call latlon_process_init(comm)
+    call process_init_stage0(comm)
 
     if (use_async_io .and. nproc_io > 0 .and. nproc_io * proc_io_stride /= proc%np_io) then
       if (proc%is_root()) call log_error('Parameter nproc_io * proc_io_stride /= proc%np_io!')
@@ -155,7 +154,7 @@ contains
 
     call vert_coord_init(namelist_path)
     call global_mesh%init_global(nlon, nlat, nlev, lon_hw=lon_hw, lat_hw=lat_hw, lev_hw=3)
-    call latlon_process_create_blocks()
+    call process_init_stage1()
     if (proc%is_model()) then
       associate (mesh => blocks(1)%mesh)
       min_lon = mesh%full_lon_deg(mesh%full_ims)
@@ -331,7 +330,7 @@ contains
     call history_final()
     call perf_final()
     call regrid_final()
-    call latlon_process_final()
+    call process_final()
 
   end subroutine gmcore_final
 

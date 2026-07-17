@@ -12,6 +12,7 @@ module smooth_coord_mod
   use const_mod
   use math_mod
   use namelist_mod
+  use process_mod
   use vert_coord_levels_mod
 
   implicit none
@@ -79,7 +80,7 @@ contains
 
     dz = (ztop - z_lev(k0)) / (nlev - k0 + 1)
     if (dz > 1.5 * dzmax) then
-      call log_error('Upper levels may be too coarse!', __FILE__, __LINE__)
+      call log_error('Upper levels may be too coarse!', __FILE__, __LINE__, pid=proc%id_model)
     end if
 
     do k = k0 + 1, nlev + 1

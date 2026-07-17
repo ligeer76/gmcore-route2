@@ -19,11 +19,11 @@ module latlon_initial_mod
   use time_mod
   use latlon_block_mod
   use tracer_mod
-  use latlon_parallel_mod
+  use latlon_parallel_mod, only: fill_halo
   use latlon_operators_mod
   use latlon_space_operators_mod
   use prepare_mod
-  use latlon_process_mod, only: proc
+  use process_mod, only: proc
 
   implicit none
 

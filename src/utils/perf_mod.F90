@@ -6,7 +6,6 @@ module perf_mod
   use gptl
 #endif
   use mpi
-  use latlon_parallel_types_mod
 
   implicit none
 
@@ -82,7 +81,6 @@ contains
 
 #ifdef HAS_GPTL
     ierr = gptlstop('total')
-    ! ierr = gptlpr(proc%id_model)
     ierr = gptlpr_summary(MPI_COMM_WORLD)
     if (gptlfinalize() /= 0) then
       stop 'Failed to call finalize GPTL!'

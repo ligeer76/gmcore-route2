@@ -4,7 +4,6 @@ module latlon_process_mod
   use flogger
   use string
   use namelist_mod
-  use perf_mod
   use latlon_block_mod
   use latlon_mesh_mod
   use latlon_parallel_types_mod
@@ -14,103 +13,30 @@ module latlon_process_mod
 
   private
 
-  public latlon_process_init
-  public latlon_process_create_blocks
-  public latlon_process_barrier
-  public latlon_process_stop
+  public latlon_process_init_stage0
+  public latlon_process_init_stage1
   public latlon_process_final
   public proc
   public zonal_circle_type
 
 contains
 
-  subroutine latlon_process_init(comm)
+  subroutine latlon_process_init_stage0(comm)
 
     integer, intent(in), optional :: comm
 
-    integer thread, ierr, color, key, new_comm, n
-
-    if (present(comm)) then
-      proc%comm = comm
-    else
-      call MPI_INIT_THREAD(MPI_THREAD_SERIALIZED, thread, ierr)
-      proc%comm = MPI_COMM_WORLD
-      call perf_init()
-    end if
-
-    if (use_async_io) then
-      ! Use one process per proc_io_stride processes for IO.
-      call MPI_COMM_RANK(proc%comm, key, ierr)
-      color = merge(0, 1, mod(key, proc_io_stride) == 0)
-      call MPI_COMM_SPLIT(proc%comm, color, key, new_comm, ierr)
-      proc%comm_io = proc%comm
-      if (color == 0) then
-        proc%type = proc_type_io
-      else
-        proc%comm_model = new_comm
-        proc%type = proc_type_model
-      end if
-    else
-      proc%comm_model = proc%comm
-      proc%comm_io = proc%comm
-      proc%type = proc_type_model
-    end if
+    integer ierr
 
     if (proc%type == proc_type_model) then
-      call MPI_COMM_GROUP(proc%comm_model, proc%group, ierr)
-      call MPI_COMM_SIZE(proc%comm_model, proc%np_model, ierr)
-      call MPI_COMM_RANK(proc%comm_model, proc%id_model, ierr)
-      call MPI_GET_PROCESSOR_NAME(proc%hostname, n, ierr)
       call latlon_decomp_run(proc_layout, nproc_x, nproc_y, ierr)
       if (ierr /= 0) then
         call log_error('Failed to decompose global domain!', __FILE__, __LINE__, pid=proc%id_model)
       end if
     end if
 
-    call MPI_COMM_SIZE(proc%comm_io, proc%np_io, ierr)
-    call MPI_COMM_RANK(proc%comm_io, proc%id_io, ierr)
+  end subroutine latlon_process_init_stage0
 
-  end subroutine latlon_process_init
-
-  subroutine latlon_process_barrier()
-
-    integer ierr
-
-    call MPI_BARRIER(proc%comm, ierr)
-
-  end subroutine latlon_process_barrier
-
-  subroutine latlon_process_stop(code, msg)
-
-    integer, intent(in) :: code
-    character(*), intent(in), optional :: msg
-
-    integer ierr
-
-    if (present(msg)) then
-      call log_warning(msg, pid=proc%id_model)
-    end if
-    call MPI_ABORT(proc%comm, code, ierr)
-
-  end subroutine latlon_process_stop
-
-  subroutine latlon_process_final()
-
-    integer i, ierr
-
-    if (allocated(blocks)) then
-      do i = 1, size(blocks)
-        call blocks(i)%clear()
-      end do
-      deallocate(blocks)
-    end if
-
-    call proc%clear()
-    call MPI_FINALIZE(ierr)
-
-  end subroutine latlon_process_final
-
-  subroutine latlon_process_create_blocks()
+  subroutine latlon_process_init_stage1()
 
     integer lon_hw, i, j, dtype
     integer ierr, status(MPI_STATUS_SIZE)
@@ -198,6 +124,21 @@ contains
       end do
     end if
 
-  end subroutine latlon_process_create_blocks
+  end subroutine latlon_process_init_stage1
+
+  subroutine latlon_process_final()
+
+    integer i
+
+    if (allocated(blocks)) then
+      do i = 1, size(blocks)
+        call blocks(i)%clear()
+      end do
+      deallocate(blocks)
+    end if
+
+    call proc%clear()
+
+  end subroutine latlon_process_final
 
 end module latlon_process_mod

@@ -12,6 +12,7 @@ module vert_coord_mod
   use flogger
   use const_mod
   use namelist_mod
+  use process_mod
   use vert_coord_levels_mod
   use sigma_coord_mod
   use hybrid_coord_mod
@@ -88,17 +89,17 @@ contains
     allocate(half_dlev(nlev+1))
 
     if (present(scheme)) then
-      if (vert_coord_scheme /= scheme) then
+      if (vert_coord_scheme /= scheme .and. proc%is_root()) then
         call log_notice('Change vert_coord_scheme to ' // trim(scheme) // '.')
       end if
       vert_coord_scheme = scheme
     end if
     if (present(template)) then
-      if (vert_coord_template /= template) then
+      if (vert_coord_template /= template .and. proc%is_root()) then
         call log_notice('Change vert_coord_template to ' // trim(template) // '.')
       end if
       vert_coord_template = template
-    else if (baroclinic .and. (vert_coord_scheme == 'hybrid' .and. vert_coord_template == 'N/A')) then
+    else if (baroclinic .and. (vert_coord_scheme == 'hybrid' .and. vert_coord_template == 'N/A') .and. proc%is_root()) then
       call log_error('Parameter vert_coord_template is not set!')
     end if
 
@@ -125,7 +126,7 @@ contains
       vert_coord_calc_dmgdt_lev => smooth_coord_calc_dmgdt_lev
       vert_coord_calc_ddmgdt    => smooth_coord_calc_ddmgdt
     case default
-      call log_error('Invalid vert_coord_scheme: ' // trim(vert_coord_scheme) // '!')
+      call log_error('Invalid vert_coord_scheme: ' // trim(vert_coord_scheme) // '!', pid=proc%id_model)
     end select
 
     ! Set vertical level intervals.

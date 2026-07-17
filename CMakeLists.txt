@@ -303,6 +303,8 @@ target_sources(gmcore PRIVATE
   src/utils/perf_mod.F90
   src/utils/sphere_geometry_mod.F90
   src/utils/time_mod.F90
+  src/utils/parallel_types_mod.F90
+  src/utils/process_mod.F90
 )
 if (CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
   if (CMAKE_Fortran_COMPILER_VERSION GREATER 8)

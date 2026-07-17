@@ -12,6 +12,7 @@ module sigma_coord_mod
   use flogger
   use namelist_mod
   use const_mod
+  use process_mod
   use vert_coord_levels_mod
   use mars_vert_coord_mod
 
@@ -54,7 +55,7 @@ contains
       close(10)
     end if
 
-    if (ierr /= 0 .and. .not. (baroclinic .or. advection)) then
+    if (ierr /= 0 .and. .not. (baroclinic .or. advection) .and. proc%is_root()) then
       call log_notice('Run shallow-water model.')
     end if
 
@@ -139,7 +140,7 @@ contains
     real(r8), intent(out) :: sig(:)
 
     if (nlev /= 26) then
-      call log_error('sigma_coord_test_l26: nlev /= 26!')
+      call log_error('sigma_coord_test_l26: nlev /= 26!', pid=proc%id_model)
     end if
 
     sigi = [               &

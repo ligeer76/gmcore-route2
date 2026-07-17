@@ -43,7 +43,8 @@ module cam_physics_driver_mod
   use flogger
   use string            , only: to_int
   use namelist_mod      , only: dt_phys, dt_adv, restart, cam_namelist_path, case_name, case_desc, use_aqua_planet, calendar_type
-  use latlon_process_mod, only: proc, process_barrier
+  use latlon_process_mod, only: proc
+  use process_mod, only: process_barrier
   use time_mod          , only: start_time, end_time, curr_time
   use tracer_mod        , only: tracer_add, tracers
   use albedo_mod        , only: albedo_ocnice

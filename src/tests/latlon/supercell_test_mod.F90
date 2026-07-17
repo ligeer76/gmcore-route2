@@ -46,7 +46,6 @@ module supercell_test_mod
   use formula_mod
   use vert_coord_mod
   use tracer_mod
-  use latlon_process_mod
   use latlon_parallel_mod
 
   implicit none

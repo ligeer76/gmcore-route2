@@ -12,8 +12,8 @@ module hybrid_coord_mod
   use flogger
   use const_mod, only: r8
   use namelist_mod, p0 => hybrid_coord_p0
+  use process_mod
   use vert_coord_levels_mod
-  use hybrid_coord_ncep_mod
   use hybrid_coord_test_mod
   use hybrid_coord_ecmwf_mod
   use mars_vert_coord_mod
@@ -104,17 +104,15 @@ contains
         call hybrid_coord_cam_l32(p0, ptop, hyai, hybi)
       case ('cam_l30')
         call hybrid_coord_cam_l30(p0, ptop, hyai, hybi)
-      case ('ncep')
-        call hybrid_coord_ncep(p0, ptop, hyai, hybi)
       case default
         if (baroclinic) then
-          call log_error('Hybrid vertical coordinate template "' // trim(template) // '" is invalid!')
+          call log_error('Hybrid vertical coordinate template "' // trim(template) // '" is invalid!', pid=proc%id_model)
         end if
       end select
     end if
 
     if ((baroclinic .or. advection) .and. nlev > 1 .and. (all(hyai == 0) .and. all(hybi == 0))) then
-      call log_error('Hybrid coordinate parameters are not set!', __FILE__, __LINE__)
+      call log_error('Hybrid coordinate parameters are not set!', __FILE__, __LINE__, pid=proc%id_model)
     end if
 
     if (all(hyam == 0)) then
