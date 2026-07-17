@@ -20,21 +20,21 @@
 !   - Li Dong (Institute of Atmospheric Physics, Chinese Academy of Sciences)
 ! ==============================================================================
 
-module nh_mod
+module latlon_nh_mod
 
   use const_mod
   use namelist_mod
   use latlon_block_mod
   use latlon_field_types_mod
   use latlon_operators_mod
+  use latlon_interp_mod
   use latlon_parallel_mod
   use latlon_process_mod
   use perf_mod
-  use interp_mod
   use math_mod
-  use adv_mod
+  use latlon_adv_mod
   use tracer_mod
-  use operators_mod
+  use latlon_space_operators_mod
   use filter_mod
 
   implicit none
@@ -48,9 +48,9 @@ contains
   subroutine nh_solve(block, old_dstate, star_dstate, new_dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in   ) :: old_dstate
-    type(dstate_type), intent(inout) :: star_dstate
-    type(dstate_type), intent(inout) :: new_dstate
+    type(latlon_dstate_type), intent(in   ) :: old_dstate
+    type(latlon_dstate_type), intent(inout) :: star_dstate
+    type(latlon_dstate_type), intent(inout) :: new_dstate
     real(r8), intent(in) :: dt
 
     call interp_wind(block, star_dstate, dt)
@@ -58,7 +58,7 @@ contains
     call calc_adv_lev(block, star_dstate%gz_lev, block%aux%adv_gz_lev, dt)
     call implicit_w_solver(block, old_dstate, star_dstate, new_dstate, dt)
     call calc_p(block, old_dstate, new_dstate, dt)
-    call average_run(new_dstate%gz_lev, new_dstate%gz)
+    call latlon_average(new_dstate%gz_lev, new_dstate%gz)
     call fill_halo(new_dstate%gz, west_halo=.false., south_halo=.false.)
 
   end subroutine nh_solve
@@ -66,7 +66,7 @@ contains
   subroutine interp_wind(block, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
     associate (mfx_lon     => block%aux%mfx_lon    , & ! in
@@ -79,18 +79,18 @@ contains
                v_lev_lat   => block%aux%v_lev_lat  , & ! out
                mfz         => block%aux%mfz        , & ! out
                dmf_lev     => block%aux%dmf_lev    )   ! out
-    call interp_run(mfx_lon, mfx_lev_lon, extrap=.true., extrap_type=2)
+    call latlon_interp(mfx_lon, mfx_lev_lon, extrap=.true., extrap_type=2)
     call fill_halo(mfx_lev_lon, async=.true.)
-    call interp_run(mfy_lat, mfy_lev_lat, extrap=.true., extrap_type=2)
+    call latlon_interp(mfy_lat, mfy_lev_lat, extrap=.true., extrap_type=2)
     call fill_halo(mfy_lev_lat, async=.true.)
-    call interp_run(dmg_lev, u_lev_lon)
+    call latlon_interp(dmg_lev, u_lev_lon)
     call u_lev_lon%div(mfx_lev_lon, u_lev_lon)
     call fill_halo(u_lev_lon, async=.true.)
-    call interp_run(dmg_lev, v_lev_lat)
+    call latlon_interp(dmg_lev, v_lev_lat)
     call v_lev_lat%div(mfy_lev_lat, v_lev_lat)
     call fill_halo(v_lev_lat, async=.true.)
 
-    call interp_run(mfz_lev, mfz)
+    call latlon_interp(mfz_lev, mfz)
     call wait_halo(mfx_lev_lon)
     call wait_halo(mfy_lev_lat)
     call wait_halo(u_lev_lon)
@@ -127,7 +127,7 @@ contains
                qmfx     => block%adv_batch_nh%qmfx, &
                qmfy     => block%adv_batch_nh%qmfy, &
                qmfz     => block%adv_batch_nh%qmfz)
-    call adv_calc_tracer_hflx(block%adv_batch_nh, q_lev, qmfx, qmfy, dt)
+    call latlon_adv_calc_tracer_hflx(block%adv_batch_nh, q_lev, qmfx, qmfy, dt)
     call div_operator(qmfx, qmfy, dqdt_lev)
     ! Remove horizontal mass flux divergence part.
     do k = mesh%half_kds, mesh%half_kde
@@ -137,8 +137,8 @@ contains
         end do
       end do
     end do
-    call adv_fill_vhalo(q_lev, no_negvals=q_lev%name=='gz_lev')
-    call adv_calc_tracer_vflx(block%adv_batch_nh, q_lev, qmfz, dt)
+    call latlon_adv_fill_vhalo(q_lev, no_negvals=q_lev%name=='gz_lev')
+    call latlon_adv_calc_tracer_vflx(block%adv_batch_nh, q_lev, qmfz, dt)
     ! Remove vertical mass flux divergence part.
     do k = mesh%half_kds + 1, mesh%half_kde - 1
       do j = mesh%full_jds, mesh%full_jde
@@ -164,7 +164,7 @@ contains
   subroutine apply_bc_w_lev(block, dstate)
 
     type(latlon_block_type), intent(in) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     integer i, j, k
 
@@ -184,9 +184,9 @@ contains
   subroutine implicit_w_solver(block, old_dstate, star_dstate, new_dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in   ) :: old_dstate
-    type(dstate_type), intent(in   ) :: star_dstate
-    type(dstate_type), intent(inout) :: new_dstate
+    type(latlon_dstate_type), intent(in   ) :: old_dstate
+    type(latlon_dstate_type), intent(in   ) :: star_dstate
+    type(latlon_dstate_type), intent(inout) :: new_dstate
     real(r8), intent(in) :: dt
 
     real(r8) dp1, gdtbeta, gdt1mbeta, gdtbeta2gam
@@ -332,8 +332,8 @@ contains
   subroutine calc_p(block, old_dstate, new_dstate, dt)
 
     type(latlon_block_type), intent(in) :: block
-    type(dstate_type), intent(in) :: old_dstate
-    type(dstate_type), intent(inout) :: new_dstate
+    type(latlon_dstate_type), intent(in) :: old_dstate
+    type(latlon_dstate_type), intent(inout) :: new_dstate
     real(r8), intent(in) :: dt
 
     integer i, j, k
@@ -375,7 +375,7 @@ contains
       end do
     end if
     ! Calculate half level pressure from w equation.
-    call interp_run(new_p, new_p_lev, lagrange=.true., lagrange_order=5)
+    call latlon_interp(new_p, new_p_lev, lagrange=.true., lagrange_order=5)
     do j = mesh%full_jds, mesh%full_jde
       do i = mesh%full_ids, mesh%full_ide
         new_p_lev%d(i,j,mesh%half_kds) = new_p%d(i,j,mesh%full_kds) - 0.5_r8 * new_dmg%d(i,j,mesh%full_kds)
@@ -389,4 +389,4 @@ contains
 
   end subroutine calc_p
 
-end module nh_mod
+end module latlon_nh_mod

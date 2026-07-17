@@ -284,18 +284,6 @@ endif ()
 add_library(gmcore)
 target_sources(gmcore PRIVATE
   lib/quadpack.f90
-  src/physics/dp_coupling_mod.F90
-  src/physics/physics_mod.F90
-  src/physics/physics_mesh_mod.F90
-  src/physics/physics_types_mod.F90
-  src/physics/physics_parallel_mod.F90
-  src/physics/simple_physics/simple_physics_v6.f90
-  src/physics/simple_physics/kessler.f90
-  src/physics/simple_physics/simple_physics_types_mod.F90
-  src/physics/simple_physics/simple_physics_objects_mod.F90
-  src/physics/simple_physics/simple_physics_output_mod.F90
-  src/physics/simple_physics/simple_physics_driver_mod.F90
-  src/physics/test_forcing_mod.F90
   src/prepare/latlon/latlon_bkg_mod.F90
   src/prepare/latlon/latlon_topo_mod.F90
   src/prepare/latlon/latlon_ref_mod.F90
@@ -309,7 +297,6 @@ target_sources(gmcore PRIVATE
   src/utils/accum_mod.F90
   src/utils/const_mod.F90
   src/utils/array_utils_mod.F90
-  src/utils/debug_mod.F90
   src/utils/formula_mod.F90
   src/utils/gas_mod.F90
   src/utils/math_mod.F90
@@ -336,7 +323,9 @@ endif ()
 
 add_subdirectory(src/meshes/latlon)
 add_subdirectory(src/utils/latlon)
+add_subdirectory(src/dynamics/vert_coord)
 add_subdirectory(src/dynamics/latlon)
+add_subdirectory(src/physics)
 add_subdirectory(src/tests/latlon)
 add_subdirectory(src/physics/gomars_v1)
 add_subdirectory(src/physics/testbed)

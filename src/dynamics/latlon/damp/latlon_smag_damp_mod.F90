@@ -7,7 +7,7 @@
 ! WARRANTY. You may contact authors for helping or cooperation.
 ! ==============================================================================
 
-module smag_damp_mod
+module latlon_smag_damp_mod
 
   use flogger
   use string
@@ -17,9 +17,8 @@ module smag_damp_mod
   use latlon_operators_mod
   use latlon_parallel_mod
   use latlon_block_mod
-  use interp_mod
   use tracer_mod
-  use operators_mod
+  use latlon_space_operators_mod
   use filter_mod
   use perf_mod
 
@@ -27,34 +26,34 @@ module smag_damp_mod
 
   private
 
-  public smag_damp_init
-  public smag_damp_run
-  public smag_damp_final
+  public latlon_smag_damp_init
+  public latlon_smag_damp_run
+  public latlon_smag_damp_final
 
   real(r8), parameter :: Pr = 5.0_r8
 
 contains
 
-  subroutine smag_damp_init()
+  subroutine latlon_smag_damp_init()
 
-    call smag_damp_final()
+    call latlon_smag_damp_final()
 
-  end subroutine smag_damp_init
+  end subroutine latlon_smag_damp_init
 
-  subroutine smag_damp_final()
+  subroutine latlon_smag_damp_final()
 
-  end subroutine smag_damp_final
+  end subroutine latlon_smag_damp_final
 
-  subroutine smag_damp_run(block, dstate, dt)
+  subroutine latlon_smag_damp_run(block, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
     integer i, j, k
     real(r8) ls2, s2
 
-    call perf_start('smag_damp_run')
+    call perf_start('latlon_smag_damp_run')
 
     associate (mesh      => block%mesh          , &
                dudx      => block%aux%dudx      , & ! working array
@@ -211,8 +210,8 @@ contains
     call calc_t(block, dstate)
     end associate
 
-    call perf_stop('smag_damp_run')
+    call perf_stop('latlon_smag_damp_run')
 
-  end subroutine smag_damp_run
+  end subroutine latlon_smag_damp_run
 
-end module smag_damp_mod
+end module latlon_smag_damp_mod

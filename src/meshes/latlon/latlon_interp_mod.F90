@@ -20,6 +20,8 @@ module latlon_interp_mod
 
   private
 
+  public latlon_interp
+  public latlon_average
   public latlon_interp_bilinear_cell
   public latlon_interp_bilinear_lon_edge
   public latlon_interp_bilinear_lat_edge
@@ -28,12 +30,540 @@ module latlon_interp_mod
   public latlon_interp_plev
   public latlon_interp_zlev
 
+  interface latlon_interp
+    module procedure latlon_interp_3d
+  end interface latlon_interp
+
+  interface latlon_average
+    module procedure latlon_average_3d
+  end interface latlon_average
+
   interface latlon_interp_plev
     module procedure latlon_interp_plev_3d
     module procedure latlon_interp_plev_4d
   end interface latlon_interp_plev
 
 contains
+
+  subroutine latlon_interp_3d(x, y, extrap, extrap_type, lagrange, lagrange_order)
+
+    type(latlon_field3d_type), intent(inout) :: x
+    type(latlon_field3d_type), intent(inout) :: y
+    logical, intent(in), optional :: extrap
+    integer, intent(in), optional :: extrap_type
+    logical, intent(in), optional :: lagrange
+    integer, intent(in), optional :: lagrange_order
+
+    logical extrap_opt, lagrange_opt
+    real(r8) a, b, c, x1, x2, x3
+    real(r8) xx(6), wgt(6)
+    integer i, j, k
+
+    extrap_opt = .true.; if (present(extrap)) extrap_opt = extrap
+    lagrange_opt = .false.; if (present(lagrange)) lagrange_opt = lagrange
+
+    call wait_halo(x)
+
+    select case (trim(x%loc) // '>' // trim(y%loc))
+    ! --------------------------------------------------------------------------
+    case ('cell>lon')
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%full_jds_no_pole, x%mesh%full_jde_no_pole
+          do i = x%mesh%half_ids, x%mesh%half_ide
+            y%d(i,j,k) = 0.5_r8 * (x%d(i,j,k) + x%d(i+1,j,k))
+          end do
+        end do
+      end do
+    ! --------------------------------------------------------------------------
+    case ('cell>lat')
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%half_jds, x%mesh%half_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = 0.5_r8 * (x%d(i,j+1,k) + x%d(i,j,k))
+          end do
+        end do
+      end do
+    ! --------------------------------------------------------------------------
+    case ('cell>lev')
+      if (x%mesh%full_nlev == 1) return
+      if (lagrange_opt) then
+        ! Apply Lagrangian interpolation.
+        select case (lagrange_order)
+        case (1)
+          do k = x%mesh%half_kds + 1, x%mesh%half_kde - 1
+            call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-1:k), wgt(1:2))
+            do j = x%mesh%full_jds, x%mesh%full_jde
+              do i = x%mesh%full_ids, x%mesh%full_ide
+                y%d(i,j,k) = sum(wgt(1:2) * x%d(i,j,k-1:k))
+              end do
+            end do
+          end do
+          k = x%mesh%half_kds
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k:k+1), wgt(1:2))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:2) * x%d(i,j,k:k+1))
+            end do
+          end do
+          k = x%mesh%half_kde
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-2:k-1), wgt(1:2))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:2) * x%d(i,j,k-1:k))
+            end do
+          end do
+        case (3)
+          do k = x%mesh%half_kds + 2, x%mesh%half_kde - 2
+            call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-2:k+1), wgt(1:4))
+            do j = x%mesh%full_jds, x%mesh%full_jde
+              do i = x%mesh%full_ids, x%mesh%full_ide
+                y%d(i,j,k) = sum(wgt(1:4) * x%d(i,j,k-2:k+1))
+              end do
+            end do
+          end do
+          k = x%mesh%half_kds
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k:k+3), wgt(1:4))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:4) * x%d(i,j,k:k+3))
+            end do
+          end do
+          k = x%mesh%half_kds + 1
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-1:k+2), wgt(1:4))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:4) * x%d(i,j,k-1:k+2))
+            end do
+          end do
+          k = x%mesh%half_kde - 1
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-2:k+1), wgt(1:4))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:4) * x%d(i,j,k-2:k+1))
+            end do
+          end do
+          k = x%mesh%half_kde
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-3:k), wgt(1:4))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:4) * x%d(i,j,k-3:k))
+            end do
+          end do
+        case (5)
+          do k = x%mesh%half_kds + 3, x%mesh%half_kde - 3
+            call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-3:k+2), wgt(1:6))
+            do j = x%mesh%full_jds, x%mesh%full_jde
+              do i = x%mesh%full_ids, x%mesh%full_ide
+                y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-3:k+2))
+              end do
+            end do
+          end do
+          k = x%mesh%half_kds
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k:k+5), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k:k+5))
+            end do
+          end do
+          k = x%mesh%half_kds + 1
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-1:k+4), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-1:k+4))
+            end do
+          end do
+          k = x%mesh%half_kds + 2
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-2:k+3), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-2:k+3))
+            end do
+          end do
+          k = x%mesh%half_kde - 2
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-4:k+1), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-4:k+1))
+            end do
+          end do
+          k = x%mesh%half_kde - 1
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-5:k), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-5:k))
+            end do
+          end do
+          k = x%mesh%half_kde
+          call lagrange_wgt(x%mesh%half_lev(k), x%mesh%full_lev(k-6:k-1), wgt(1:6))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = sum(wgt(1:6) * x%d(i,j,k-6:k-1))
+            end do
+          end do
+        case default
+          call log_error('Unsupported Lagrange interpolation order: ' // to_str(lagrange_order) // '!', __FILE__, __LINE__)
+        end select
+      else
+        ! -------
+        !
+        ! ===o=== k-1
+        !
+        ! ---?--- k
+        !
+        ! ===o=== k
+        !
+        ! -------
+        do k = x%mesh%half_kds + 1, x%mesh%half_kde - 1
+          a = x%mesh%full_dlev(k-1) / (2 * x%mesh%half_dlev(k))
+          b = x%mesh%full_dlev(k  ) / (2 * x%mesh%half_dlev(k))
+          do j = x%mesh%full_jds, x%mesh%full_jde
+            do i = x%mesh%full_ids, x%mesh%full_ide
+              y%d(i,j,k) = a * x%d(i,j,k-1) + b * x%d(i,j,k)
+            end do
+          end do
+        end do
+      end if
+      if (extrap_opt) then
+        k = x%mesh%half_kds
+        x1 = x%mesh%full_lev(k  ) - x%mesh%half_lev(k)
+        x2 = x%mesh%full_lev(k+1) - x%mesh%half_lev(k)
+        a =  x2 / (x2 - x1)
+        b = -x1 / (x2 - x1)
+        do j = x%mesh%full_jds, x%mesh%full_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = a * x%d(i,j,k) + b * x%d(i,j,k+1)
+          end do
+        end do
+        k = x%mesh%half_kde
+        x1 = x%mesh%half_lev(k) - x%mesh%full_lev(k-1)
+        x2 = x%mesh%half_lev(k) - x%mesh%full_lev(k-2)
+        a =  x2 / (x2 - x1)
+        b = -x1 / (x2 - x1)
+        do j = x%mesh%full_jds, x%mesh%full_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = a * x%d(i,j,k-1) + b * x%d(i,j,k-2)
+          end do
+        end do
+      else
+        k = x%mesh%half_kds
+        y%d(:,:,k) = x%d(:,:,k)
+        k = x%mesh%half_kde
+        y%d(:,:,k) = x%d(:,:,k-1)
+      end if
+    ! --------------------------------------------------------------------------
+    case ('cell>vtx')
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%half_jds - merge(0, 1, x%mesh%has_south_pole()), x%mesh%half_jde
+          do i = x%mesh%half_ids - 1, x%mesh%half_ide
+            y%d(i,j,k) = 0.25_r8 * (          &
+              x%d(i,j  ,k) + x%d(i+1,j  ,k) + &
+              x%d(i,j+1,k) + x%d(i+1,j+1,k)   &
+            )
+          end do
+        end do
+      end do
+    ! --------------------------------------------------------------------------
+    case ('lon>cell')
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%full_jds_no_pole, x%mesh%full_jde_no_pole
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = 0.5_r8 * (x%d(i-1,j,k) + x%d(i,j,k))
+          end do
+        end do
+      end do
+    ! --------------------------------------------------------------------------
+    case ('lon>lat')
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%half_jds, x%mesh%half_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = x%mesh%tg_wgt_lat(1,j) * (x%d(i-1,j  ,k) + x%d(i,j  ,k)) + &
+                         x%mesh%tg_wgt_lat(2,j) * (x%d(i-1,j+1,k) + x%d(i,j+1,k))
+          end do
+        end do
+      end do
+    ! --------------------------------------------------------------------------
+    case ('lat>cell')
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%full_jds_no_pole, x%mesh%full_jde_no_pole
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = 0.5_r8 * (x%d(i,j,k) + x%d(i,j-1,k))
+          end do
+        end do
+      end do
+    ! --------------------------------------------------------------------------
+    case ('lat>lon')
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%full_jds_no_pole, x%mesh%full_jde_no_pole
+          do i = x%mesh%half_ids, x%mesh%half_ide
+            y%d(i,j,k) = x%mesh%tg_wgt_lon(1,j) * (x%d(i,j-1,k) + x%d(i+1,j-1,k)) + &
+                         x%mesh%tg_wgt_lon(2,j) * (x%d(i,j  ,k) + x%d(i+1,j  ,k))
+          end do
+        end do
+      end do
+    ! --------------------------------------------------------------------------
+    case ('lev>cell')
+      ! =======
+      !
+      ! ---o--- k
+      !
+      ! ===?=== k
+      !
+      ! ---o--- k+1
+      !
+      ! =======
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%full_jds, x%mesh%full_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = 0.5_r8 * (x%d(i,j,k) + x%d(i,j,k+1))
+          end do
+        end do
+      end do
+    ! --------------------------------------------------------------------------
+    case ('lon>lev_lon')
+      ! -------
+      !
+      ! ===o=== k-1
+      !
+      ! ---?--- k
+      !
+      ! ===o=== k
+      !
+      ! ----o--
+      do k = x%mesh%half_kds + 1, x%mesh%half_kde - 1
+        a = x%mesh%full_dlev(k-1) / (2 * x%mesh%half_dlev(k))
+        b = x%mesh%full_dlev(k  ) / (2 * x%mesh%half_dlev(k))
+        do j = x%mesh%full_jds, x%mesh%full_jde
+          do i = x%mesh%half_ids, x%mesh%half_ide
+            y%d(i,j,k) = a * x%d(i,j,k) + b * x%d(i,j,k-1)
+          end do
+        end do
+      end do
+      select case (extrap_type)
+      case (1)
+        k = x%mesh%half_kds
+        ! ---?--- 1
+        !
+        ! ===o=== 1   x1
+        !
+        ! -------
+        !
+        ! ===o=== 2   x2
+        !
+        ! -------
+        !
+        ! ===o=== 3   x3
+        x1 = x%mesh%full_lev(k  ) - x%mesh%half_lev(k)
+        x2 = x%mesh%full_lev(k+1) - x%mesh%half_lev(k)
+        x3 = x%mesh%full_lev(k+2) - x%mesh%half_lev(k)
+        a =  x2 * x3 / (x1**2 - x1 * x2 - x1 * x3 + x2 * x3)
+        b =  x1 * x3 / (x2**2 - x2 * x1 - x2 * x3 + x1 * x3)
+        c =  x1 * x2 / (x3**2 - x3 * x1 - x3 * x2 + x1 * x2)
+        do j = x%mesh%full_jds, x%mesh%full_jde
+          do i = x%mesh%half_ids, x%mesh%half_ide
+            ! y%d(i,j,k) = a * x%d(i,j,k) + b * x%d(i,j,k+1) + c * x%d(i,j,k+2)
+            y%d(i,j,k) = 0.5_r8 * x%d(i,j,k)
+          end do
+        end do
+        k = x%mesh%half_kde
+        ! ===o=== NLEV - 2  x3
+        !
+        ! -------
+        !
+        ! ===o=== NLEV - 1  x2
+        !
+        ! -------
+        !
+        ! ===o=== NLEV      x1
+        !
+        ! ---?--- NLEV + 1
+        x1 = x%mesh%half_lev(k) - x%mesh%full_lev(k-1)
+        x2 = x%mesh%half_lev(k) - x%mesh%full_lev(k-2)
+        x3 = x%mesh%half_lev(k) - x%mesh%full_lev(k-3)
+        a =  x2 * x3 / (x1**2 - x1 * x2 - x1 * x3 + x2 * x3)
+        b =  x1 * x3 / (x2**2 - x2 * x1 - x2 * x3 + x1 * x3)
+        c =  x1 * x2 / (x3**2 - x3 * x1 - x3 * x2 + x1 * x2)
+        do j = x%mesh%full_jds, x%mesh%full_jde
+          do i = x%mesh%half_ids, x%mesh%half_ide
+            y%d(i,j,k) = a * x%d(i,j,k-1) + b * x%d(i,j,k-2) + c * x%d(i,j,k-3)
+          end do
+        end do
+      case (2)
+        k = x%mesh%half_kds
+        do j = x%mesh%full_jds, x%mesh%full_jde
+          do i = x%mesh%half_ids, x%mesh%half_ide
+            y%d(i,j,k) = 0.5_r8 * x%d(i,j,k)
+          end do
+        end do
+        k = x%mesh%half_kde
+        do j = x%mesh%full_jds, x%mesh%full_jde
+          do i = x%mesh%half_ids, x%mesh%half_ide
+            y%d(i,j,k) = 0.5_r8 * x%d(i,j,k-1)
+          end do
+        end do
+      end select
+    ! --------------------------------------------------------------------------
+    case ('lat>lev_lat')
+      ! -------
+      !
+      ! ===o=== k-1
+      !
+      ! ---?--- k
+      !
+      ! ===o=== k
+      !
+      ! -------
+      do k = x%mesh%half_kds + 1, x%mesh%half_kde - 1
+        a = x%mesh%full_dlev(k-1) / (2 * x%mesh%half_dlev(k))
+        b = x%mesh%full_dlev(k  ) / (2 * x%mesh%half_dlev(k))
+        do j = x%mesh%half_jds, x%mesh%half_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = a * x%d(i,j,k) + b * x%d(i,j,k-1)
+          end do
+        end do
+      end do
+      select case (extrap_type)
+      case (1)
+        k = x%mesh%half_kds
+        ! ---?--- 1
+        !
+        ! ===o=== 1   x1
+        !
+        ! -------
+        !
+        ! ===o=== 2   x2
+        !
+        ! -------
+        !
+        ! ===o=== 3   x3
+        x1 = x%mesh%full_lev(k  ) - x%mesh%half_lev(k)
+        x2 = x%mesh%full_lev(k+1) - x%mesh%half_lev(k)
+        x3 = x%mesh%full_lev(k+2) - x%mesh%half_lev(k)
+        a =  x2 * x3 / (x1**2 - x1 * x2 - x1 * x3 + x2 * x3)
+        b =  x1 * x3 / (x2**2 - x2 * x1 - x2 * x3 + x1 * x3)
+        c =  x1 * x2 / (x3**2 - x3 * x1 - x3 * x2 + x1 * x2)
+        do j = x%mesh%half_jds, x%mesh%half_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            ! y%d(i,j,k) = a * x%d(i,j,k) + b * x%d(i,j,k+1) + c * x%d(i,j,k+2)
+            y%d(i,j,k) = 0.5_r8 * x%d(i,j,k)
+          end do
+        end do
+        k = x%mesh%half_kde
+        ! ===o=== NLEV - 2  x3
+        !
+        ! -------
+        !
+        ! ===o=== NLEV - 1  x2
+        !
+        ! -------
+        !
+        ! ===o=== NLEV      x1
+        !
+        ! ---?--- NLEV + 1
+        x1 = x%mesh%half_lev(k) - x%mesh%full_lev(k-1)
+        x2 = x%mesh%half_lev(k) - x%mesh%full_lev(k-2)
+        x3 = x%mesh%half_lev(k) - x%mesh%full_lev(k-3)
+        a =  x2 * x3 / (x1**2 - x1 * x2 - x1 * x3 + x2 * x3)
+        b =  x1 * x3 / (x2**2 - x2 * x1 - x2 * x3 + x1 * x3)
+        c =  x1 * x2 / (x3**2 - x3 * x1 - x3 * x2 + x1 * x2)
+        do j = x%mesh%half_jds, x%mesh%half_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            ! y%d(i,j,k) = a * x%d(i,j,k-1) + b * x%d(i,j,k-2) + c * x%d(i,j,k-3)
+            y%d(i,j,k) = 0.5_r8 * x%d(i,j,k-1)
+          end do
+        end do
+      case (2)
+        k = x%mesh%half_kds
+        do j = x%mesh%half_jds, x%mesh%half_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = 0.5_r8 * x%d(i,j,k)
+          end do
+        end do
+        k = x%mesh%half_kde
+        do j = x%mesh%half_jds, x%mesh%half_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = 0.5_r8 * x%d(i,j,k-1)
+          end do
+        end do
+      end select
+    ! --------------------------------------------------------------------------
+    case ('lev>lev_lon')
+      do k = x%mesh%half_kds, x%mesh%half_kde
+        do j = x%mesh%full_jds_no_pole, x%mesh%full_jde_no_pole
+          do i = x%mesh%half_ids, x%mesh%half_ide
+            y%d(i,j,k) = 0.5_r8 * (x%d(i,j,k) + x%d(i+1,j,k))
+          end do
+        end do
+      end do
+    ! --------------------------------------------------------------------------
+    case ('lev>lev_lat')
+      do k = x%mesh%half_kds, x%mesh%half_kde
+        do j = x%mesh%half_jds, x%mesh%half_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = 0.5_r8 * (x%d(i,j,k) + x%d(i,j+1,k))
+          end do
+        end do
+      end do
+    end select
+
+  end subroutine latlon_interp_3d
+
+  subroutine latlon_average_3d(x, y)
+
+    type(latlon_field3d_type), intent(inout) :: x
+    type(latlon_field3d_type), intent(inout) :: y
+
+    integer i, j, k
+
+    call wait_halo(x)
+
+    select case (trim(x%loc) // '>' // trim(y%loc))
+    ! --------------------------------------------------------------------------
+    case ('cell>lon')
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%full_jds_no_pole, x%mesh%full_jde_no_pole
+          do i = x%mesh%half_ids, x%mesh%half_ide
+            y%d(i,j,k) = (x%d(i,j,k) + x%d(i+1,j,k)) * 0.5_r8
+          end do
+        end do
+      end do
+    ! --------------------------------------------------------------------------
+    case ('cell>lat')
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%half_jds, x%mesh%half_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = (x%d(i,j,k) + x%d(i,j+1,k)) * 0.5_r8
+          end do
+        end do
+      end do
+    case ('lev>cell')
+      do k = x%mesh%full_kds, x%mesh%full_kde
+        do j = x%mesh%full_jds, x%mesh%full_jde
+          do i = x%mesh%full_ids, x%mesh%full_ide
+            y%d(i,j,k) = (x%d(i,j,k) + x%d(i,j,k+1)) * 0.5_r8
+          end do
+        end do
+      end do
+    end select
+
+  end subroutine latlon_average_3d
+
+  pure subroutine lagrange_wgt(x0, x, w)
+
+    real(r8), intent(in) :: x0
+    real(r8), intent(in) :: x(:)
+    real(r8), intent(out) :: w(size(x))
+
+    integer i, j, n
+
+    n = size(x)
+    do i = 1, n
+      w(i) = 1.0_r8
+      do j = 1, n
+        if (j /= i) w(i) = w(i) * (x0 - x(j)) / (x(i) - x(j))
+      end do
+    end do
+
+  end subroutine lagrange_wgt
 
   subroutine latlon_interp_bilinear_cell(src_lon, src_lat, src_data, dst_mesh, dst_data, extrap, zero_pole, ierr)
 

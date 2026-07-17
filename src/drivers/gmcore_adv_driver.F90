@@ -12,7 +12,7 @@ program gmcore_adv_driver
   use mpi
   use flogger
   use namelist_mod
-  use gmcore_mod
+  use latlon_gmcore_mod
   use latlon_history_mod
   use latlon_parallel_mod
   use time_mod, old => old_time_idx, new => new_time_idx
@@ -86,7 +86,7 @@ program gmcore_adv_driver
 
   call set_ic()
   call set_uv(elapsed_seconds, old)
-  call adv_prepare(old)
+  call latlon_adv_prepare(old)
 
   call gmcore_init_stage3()
 
@@ -96,10 +96,10 @@ program gmcore_adv_driver
 
   time1 = MPI_WTIME()
   do while (.not. time_is_finished())
-    call adv_run_mass(old, new)
+    call latlon_adv_run_mass(old, new)
     call set_uv(elapsed_seconds + dt_dyn, new)
     call time_advance(dt_dyn)
-    call adv_run_tracers(new, old)
+    call latlon_adv_run_tracers(new, old)
     call diagnose(old)
     if (proc%is_root() .and. time_is_alerted('print')) call log_print_diag(curr_time%isoformat())
     call output(old)

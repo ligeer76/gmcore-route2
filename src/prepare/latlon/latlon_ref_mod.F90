@@ -5,7 +5,7 @@ module latlon_ref_mod
   use latlon_block_mod
   use latlon_parallel_mod
   use latlon_process_mod, only: proc
-  use laplace_damp_mod
+  use latlon_laplace_damp_mod
 
   implicit none
 
@@ -42,7 +42,7 @@ contains
         call fill_halo(ref_ps)
         ref_ps_smth%d = ref_ps%d
         do i = 1, 50
-          call laplace_damp(block, ref_ps_smth, 2, 1.0e6_r8)
+          call latlon_laplace_damp(block, ref_ps_smth, 2, 1.0e6_r8)
         end do
         ref_ps_perb%d = ref_ps%d - ref_ps_smth%d
         end associate

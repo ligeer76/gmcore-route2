@@ -7,11 +7,11 @@
 ! WARRANTY. You may contact authors for helping or cooperation.
 ! ==============================================================================
 
-module upwind_mod
+module latlon_upwind_mod
 
   use const_mod
   use namelist_mod
-  use adv_batch_mod
+  use latlon_adv_batch_mod
   use latlon_field_types_mod
   use latlon_parallel_mod
   use perf_mod
@@ -20,18 +20,18 @@ module upwind_mod
 
   private
 
-  public upwind_calc_mass_hflx
-  public upwind_calc_tracer_hflx
-  public upwind_calc_tracer_vflx
+  public latlon_upwind_calc_mass_hflx
+  public latlon_upwind_calc_tracer_hflx
+  public latlon_upwind_calc_tracer_vflx
   public upwind1
   public upwind3
   public upwind5
 
 contains
 
-  subroutine upwind_calc_mass_hflx(batch, m, mfx, mfy, dt)
+  subroutine latlon_upwind_calc_mass_hflx(batch, m, mfx, mfy, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: m
     type(latlon_field3d_type), intent(inout) :: mfx
     type(latlon_field3d_type), intent(inout) :: mfy
@@ -40,7 +40,7 @@ contains
     integer ks, ke, i, j, k, iu, ju, ci
     real(r8) mr
 
-    call perf_start('upwind_calc_mass_hflx')
+    call perf_start('latlon_upwind_calc_mass_hflx')
 
     associate (mesh   => m%mesh      , &
                cflx   => batch%cflx  , & ! in
@@ -274,13 +274,13 @@ contains
     end select
     end associate
 
-    call perf_stop('upwind_calc_mass_hflx')
+    call perf_stop('latlon_upwind_calc_mass_hflx')
 
-  end subroutine upwind_calc_mass_hflx
+  end subroutine latlon_upwind_calc_mass_hflx
 
-  subroutine upwind_calc_tracer_hflx(batch, q, qmfx, qmfy, dt)
+  subroutine latlon_upwind_calc_tracer_hflx(batch, q, qmfx, qmfy, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: q
     type(latlon_field3d_type), intent(inout) :: qmfx
     type(latlon_field3d_type), intent(inout) :: qmfy
@@ -289,7 +289,7 @@ contains
     integer ks, ke, i, j, k, iu, ju, ci
     real(r8) qr
 
-    call perf_start('upwind_calc_tracer_hflx')
+    call perf_start('latlon_upwind_calc_tracer_hflx')
 
     associate (mesh     => q%mesh        , &
                cflx     => batch%cflx    , & ! in
@@ -504,20 +504,20 @@ contains
     call fill_halo(qmfy, west_halo =.false., east_halo =.false., north_halo=.false.)
     end associate
 
-    call perf_stop('upwind_calc_tracer_hflx')
+    call perf_stop('latlon_upwind_calc_tracer_hflx')
 
-  end subroutine upwind_calc_tracer_hflx
+  end subroutine latlon_upwind_calc_tracer_hflx
 
-  subroutine upwind_calc_tracer_vflx(batch, q, qmfz, dt)
+  subroutine latlon_upwind_calc_tracer_vflx(batch, q, qmfz, dt)
 
-    type(adv_batch_type), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in) :: q
     type(latlon_field3d_type), intent(inout) :: qmfz
     real(r8), intent(in), optional :: dt
 
     integer i, j, k
 
-    call perf_start('upwind_calc_tracer_vflx')
+    call perf_start('latlon_upwind_calc_tracer_vflx')
 
     associate (mesh => q%mesh   , &
                mfz  => batch%mfz)   ! in
@@ -663,9 +663,9 @@ contains
     end select
     end associate
 
-    call perf_stop('upwind_calc_tracer_vflx')
+    call perf_stop('latlon_upwind_calc_tracer_vflx')
 
-  end subroutine upwind_calc_tracer_vflx
+  end subroutine latlon_upwind_calc_tracer_vflx
 
   pure real(r8) function upwind1(dir, wgt, f) result(res)
 
@@ -714,4 +714,4 @@ contains
 
   end function upwind5
 
-end module upwind_mod
+end module latlon_upwind_mod

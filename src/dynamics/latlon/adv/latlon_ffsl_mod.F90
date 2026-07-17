@@ -19,7 +19,7 @@
 !   - Li Dong (Institute of Atmospheric Physics, Chinese Academy of Sciences)
 ! ==============================================================================
 
-module ffsl_mod
+module latlon_ffsl_mod
 
   use const_mod
   use namelist_mod
@@ -28,7 +28,7 @@ module ffsl_mod
   use latlon_operators_mod
   use latlon_parallel_mod
   use latlon_process_mod, only: proc
-  use adv_batch_mod
+  use latlon_adv_batch_mod
   use ppm_mod
   use limiter_mod
   use perf_mod
@@ -37,18 +37,18 @@ module ffsl_mod
 
   private
 
-  public ffsl_init
-  public ffsl_calc_mass_hflx_swift
-  public ffsl_calc_mass_vflx
-  public ffsl_calc_tracer_hflx_swift
-  public ffsl_calc_tracer_vflx
+  public latlon_ffsl_init
+  public latlon_ffsl_calc_mass_hflx_swift
+  public latlon_ffsl_calc_mass_vflx
+  public latlon_ffsl_calc_tracer_hflx_swift
+  public latlon_ffsl_calc_tracer_vflx
 
   public swift_prepare
 
   interface
     subroutine hflx_mass_interface(batch, u, u_frac, v, v_frac, mx, my, mfx, mfy, dt)
-      import  adv_batch_type, latlon_field3d_type, r8
-      type(adv_batch_type     ), intent(inout) :: batch
+      import  latlon_adv_batch_type, latlon_field3d_type, r8
+      type(latlon_adv_batch_type), intent(inout) :: batch
       type(latlon_field3d_type), intent(in   ) :: u
       type(latlon_field3d_type), intent(in   ) :: u_frac
       type(latlon_field3d_type), intent(in   ) :: v
@@ -60,8 +60,8 @@ module ffsl_mod
       real(r8), intent(in) :: dt
     end subroutine hflx_mass_interface
     subroutine hflx_tracer_interface(batch, mx, my, cflx, cfly, mfx, mfx_frac, mfy, mfy_frac, qx, qy, qmfx, qmfy, dt)
-      import  adv_batch_type, latlon_field3d_type, r8
-      type(adv_batch_type     ), intent(inout) :: batch
+      import  latlon_adv_batch_type, latlon_field3d_type, r8
+      type(latlon_adv_batch_type), intent(inout) :: batch
       type(latlon_field3d_type), intent(in   ) :: mx
       type(latlon_field3d_type), intent(in   ) :: my
       type(latlon_field3d_type), intent(in   ) :: cflx
@@ -77,8 +77,8 @@ module ffsl_mod
       real(r8), intent(in) :: dt
     end subroutine hflx_tracer_interface
     subroutine vflx_mass_interface(batch, w, w_frac, m, mfz, dt)
-      import adv_batch_type, latlon_field3d_type, r8
-      type(adv_batch_type     ), intent(inout) :: batch
+      import latlon_adv_batch_type, latlon_field3d_type, r8
+      type(latlon_adv_batch_type), intent(inout) :: batch
       type(latlon_field3d_type), intent(in   ) :: w
       type(latlon_field3d_type), intent(in   ) :: w_frac
       type(latlon_field3d_type), intent(in   ) :: m
@@ -86,8 +86,8 @@ module ffsl_mod
       real(r8), intent(in) :: dt
     end subroutine vflx_mass_interface
     subroutine vflx_tracer_interface(batch, m, cflz, mfz, mfz_frac, q, qmfz, dt)
-      import adv_batch_type, latlon_field3d_type, r8
-      type(adv_batch_type     ), intent(inout) :: batch
+      import latlon_adv_batch_type, latlon_field3d_type, r8
+      type(latlon_adv_batch_type), intent(inout) :: batch
       type(latlon_field3d_type), intent(in   ) :: m
       type(latlon_field3d_type), intent(in   ) :: cflz
       type(latlon_field3d_type), intent(in   ) :: mfz
@@ -105,7 +105,7 @@ module ffsl_mod
 
 contains
 
-  subroutine ffsl_init()
+  subroutine latlon_ffsl_init()
 
     select case (ffsl_flux_type)
     case ('ppm')
@@ -119,11 +119,11 @@ contains
 
     call limiter_init()
 
-  end subroutine ffsl_init
+  end subroutine latlon_ffsl_init
 
-  subroutine ffsl_calc_mass_hflx_swift(batch, m, mfx, mfy, dt)
+  subroutine latlon_ffsl_calc_mass_hflx_swift(batch, m, mfx, mfy, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: m
     type(latlon_field3d_type), intent(inout) :: mfx
     type(latlon_field3d_type), intent(inout) :: mfy
@@ -131,7 +131,7 @@ contains
 
     integer i, j, k
 
-    call perf_start('ffsl_calc_mass_hflx_swift')
+    call perf_start('latlon_ffsl_calc_mass_hflx_swift')
 
     associate (mesh     => m%mesh        , &
                u        => batch%u       , & ! in
@@ -201,13 +201,13 @@ contains
     call fill_halo(mfy, west_halo =.false., east_halo =.false., north_halo=.false., async=.true.)
     end associate
 
-    call perf_stop('ffsl_calc_mass_hflx_swift')
+    call perf_stop('latlon_ffsl_calc_mass_hflx_swift')
 
-  end subroutine ffsl_calc_mass_hflx_swift
+  end subroutine latlon_ffsl_calc_mass_hflx_swift
 
   subroutine swift_prepare(batch, dt)
 
-    type(adv_batch_type), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     real(r8), intent(in), optional :: dt
 
     integer ks, ke, i, j, k
@@ -268,9 +268,9 @@ contains
 
   end subroutine swift_prepare
 
-  subroutine ffsl_calc_tracer_hflx_swift(batch, q, qmfx, qmfy, dt)
+  subroutine latlon_ffsl_calc_tracer_hflx_swift(batch, q, qmfx, qmfy, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: q
     type(latlon_field3d_type), intent(inout) :: qmfx
     type(latlon_field3d_type), intent(inout) :: qmfy
@@ -279,7 +279,7 @@ contains
     integer ks, ke, i, j, k
     real(r8) dt_opt
 
-    call perf_start('ffsl_calc_tracer_hflx_swift')
+    call perf_start('latlon_ffsl_calc_tracer_hflx_swift')
 
     associate (mesh        => q%mesh           , &
                m           => batch%m          , & ! in
@@ -345,33 +345,33 @@ contains
     call fill_halo(qmfy, west_halo =.false., east_halo =.false., north_halo=.false., async=.true.)
     end associate
 
-    call perf_stop('ffsl_calc_tracer_hflx_swift')
+    call perf_stop('latlon_ffsl_calc_tracer_hflx_swift')
 
-  end subroutine ffsl_calc_tracer_hflx_swift
+  end subroutine latlon_ffsl_calc_tracer_hflx_swift
 
-  subroutine ffsl_calc_mass_vflx(batch, m, mfz, dt)
+  subroutine latlon_ffsl_calc_mass_vflx(batch, m, mfz, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: m
     type(latlon_field3d_type), intent(inout) :: mfz
     real(r8), intent(in) :: dt
 
-    call perf_start('ffsl_calc_mass_vflx')
+    call perf_start('latlon_ffsl_calc_mass_vflx')
 
     call vflx_mass(batch, batch%w, batch%w_frac, m, mfz, dt)
 
-    call perf_stop('ffsl_calc_mass_vflx')
+    call perf_stop('latlon_ffsl_calc_mass_vflx')
 
-  end subroutine ffsl_calc_mass_vflx
+  end subroutine latlon_ffsl_calc_mass_vflx
 
-  subroutine ffsl_calc_tracer_vflx(batch, q, qmfz, dt)
+  subroutine latlon_ffsl_calc_tracer_vflx(batch, q, qmfz, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: q
     type(latlon_field3d_type), intent(inout) :: qmfz
     real(r8), intent(in) :: dt
 
-    call perf_start('ffsl_calc_tracer_vflx')
+    call perf_start('latlon_ffsl_calc_tracer_vflx')
 
     associate (m        => batch%mxy     , & ! in
                cflz     => batch%cflz    , & ! in
@@ -380,13 +380,13 @@ contains
     call vflx_tracer(batch, m, cflz, mfz, mfz_frac, q, qmfz, dt)
     end associate
 
-    call perf_stop('ffsl_calc_tracer_vflx')
+    call perf_stop('latlon_ffsl_calc_tracer_vflx')
 
-  end subroutine ffsl_calc_tracer_vflx
+  end subroutine latlon_ffsl_calc_tracer_vflx
 
   subroutine hflx_ppm_mass(batch, u, u_frac, v, v_frac, mx, my, mfx, mfy, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: u
     type(latlon_field3d_type), intent(in   ) :: u_frac
     type(latlon_field3d_type), intent(in   ) :: v
@@ -453,7 +453,7 @@ contains
 
   subroutine hflx_ppm_tracer(batch, mx, my, cflx, cfly, mfx, mfx_frac, mfy, mfy_frac, qx, qy, qmfx, qmfy, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: mx
     type(latlon_field3d_type), intent(in   ) :: my
     type(latlon_field3d_type), intent(in   ) :: cflx
@@ -550,7 +550,7 @@ contains
 
   subroutine vflx_ppm_mass(batch, w, w_frac, m, mfz, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: w
     type(latlon_field3d_type), intent(in   ) :: w_frac
     type(latlon_field3d_type), intent(in   ) :: m
@@ -610,7 +610,7 @@ contains
 
   subroutine vflx_ppm_tracer(batch, m, cflz, mfz, mfz_frac, q, qmfz, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: m
     type(latlon_field3d_type), intent(in   ) :: cflz
     type(latlon_field3d_type), intent(in   ) :: mfz
@@ -693,4 +693,4 @@ contains
 
   end subroutine vflx_ppm_tracer
 
-end module ffsl_mod
+end module latlon_ffsl_mod

@@ -5,8 +5,8 @@ module dcmip12_test_mod
   use latlon_parallel_mod
   use latlon_block_mod
   use vert_coord_mod
-  use operators_mod
-  use adv_mod
+  use latlon_space_operators_mod
+  use latlon_adv_mod
   use tracer_mod
 
   implicit none

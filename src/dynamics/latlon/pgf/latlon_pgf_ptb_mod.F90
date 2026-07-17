@@ -21,7 +21,7 @@
 !   - Li Dong (Institute of Atmospheric Physics, Chinese Academy of Sciences)
 ! ==============================================================================
 
-module pgf_ptb_mod
+module latlon_pgf_ptb_mod
 
   use const_mod
   use latlon_block_mod
@@ -36,9 +36,9 @@ module pgf_ptb_mod
 
   private
 
-  public pgf_ptb_init_after_ic
-  public pgf_ptb_final
-  public pgf_ptb_run
+  public latlon_pgf_ptb_init_after_ic
+  public latlon_pgf_ptb_final
+  public latlon_pgf_ptb_run
 
   type ref_profile_type
     type(latlon_field3d_type) mg
@@ -58,7 +58,7 @@ module pgf_ptb_mod
 
 contains
 
-  subroutine pgf_ptb_init_after_ic()
+  subroutine latlon_pgf_ptb_init_after_ic()
 
     real(r8), parameter :: a   = 0.09923_r8
     real(r8), parameter :: b   = 247.7874_r8
@@ -70,7 +70,7 @@ contains
     real(r8) p, t, p_lev_k, p_lev_kp1
     integer iblk, i, j, k
 
-    call pgf_ptb_final()
+    call latlon_pgf_ptb_final()
 
     allocate(ref_profiles(size(blocks)))
     do iblk = 1, size(blocks)
@@ -127,7 +127,7 @@ contains
           end do
         end do
       case default
-        call log_error('Unknown planet for pgf_ptb reference profile!')
+        call log_error('Unknown planet for latlon_pgf_ptb reference profile!')
       end select
 
       do k = mesh%full_kds, mesh%full_kde
@@ -145,19 +145,19 @@ contains
       end associate
     end do
 
-  end subroutine pgf_ptb_init_after_ic
+  end subroutine latlon_pgf_ptb_init_after_ic
 
-  subroutine pgf_ptb_final()
+  subroutine latlon_pgf_ptb_final()
 
     if (allocated(ref_profiles)) deallocate(ref_profiles)
 
-  end subroutine pgf_ptb_final
+  end subroutine latlon_pgf_ptb_final
 
-  subroutine pgf_ptb_run(block, dstate, dtend)
+  subroutine latlon_pgf_ptb_run(block, dstate, dtend)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
-    type(dtend_type ), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(inout) :: dstate
+    type(latlon_dtend_type), intent(inout) :: dtend
 
     real(r8) L, tmp1, tmp2, tmp3, tmp4, tmp
     integer i, j, k
@@ -228,7 +228,7 @@ contains
     end do
     end associate
 
-  end subroutine pgf_ptb_run
+  end subroutine latlon_pgf_ptb_run
 
   subroutine ref_profile_init(this, mesh, halo)
 
@@ -301,4 +301,4 @@ contains
 
   end subroutine ref_profile_final
 
-end module pgf_ptb_mod
+end module latlon_pgf_ptb_mod

@@ -17,7 +17,7 @@
 !   - Jianghao Li
 ! ==============================================================================
 
-module gmcore_mod
+module latlon_gmcore_mod
 
   use mpi
   use flogger
@@ -32,15 +32,15 @@ module gmcore_mod
   use prepare_mod
   use latlon_block_mod
   use vert_coord_mod
-  use time_schemes_mod
-  use operators_mod
+  use latlon_time_schemes_mod
+  use latlon_space_operators_mod
   use tracer_mod
-  use interp_mod
+  use latlon_interp_mod
   use gas_mod
-  use adv_mod
-  use pgf_mod
-  use nh_mod
-  use damp_mod
+  use latlon_adv_mod
+  use latlon_pgf_mod
+  use latlon_nh_mod
+  use latlon_damp_mod
   use physics_mod
   use filter_mod
   use test_forcing_mod
@@ -60,10 +60,10 @@ module gmcore_mod
   public gmcore_run
   public gmcore_final
 
-  public adv_accum_wind
+  public latlon_adv_accum_wind
   public latlon_block_type
-  public dstate_type
-  public dtend_type
+  public latlon_dstate_type
+  public latlon_dtend_type
   public proc
 
   procedure(space_operators_interface), pointer :: operators
@@ -164,7 +164,7 @@ contains
       max_lat = mesh%full_lat_deg(min(mesh%full_jme, global_mesh%full_nlat))
       end associate
     end if
-    call damp_init()
+    call latlon_damp_init()
     call tracer_init_stage1()
     call physics_init_stage1(namelist_path)
     call history_init_stage1()
@@ -186,11 +186,10 @@ contains
     integer iblk
 
     call physics_init_stage2(namelist_path, proc%comm_model)
-    call pgf_init()
-    call interp_init()
+    call latlon_pgf_init()
     call operators_init()
     call tracer_init_stage2()
-    call adv_init()
+    call latlon_adv_init()
     call restart_init_stage2()
     call history_init_stage2()
 
@@ -271,9 +270,9 @@ contains
 
     if (proc%is_model()) then
       call prepare_run()
-      call pgf_init_after_ic()
+      call latlon_pgf_init_after_ic()
       call operators_prepare(blocks, old, dt_dyn)
-      call adv_prepare(old)
+      call latlon_adv_prepare(old)
       call diagnose(blocks, old)
       call regrid_run(old)
       if (proc%is_root()) call log_print_diag(curr_time%isoformat())
@@ -286,8 +285,8 @@ contains
         !                              Dynamical Core
         do iblk = 1, size(blocks)
           call time_integrator(operators, blocks(iblk), old, new, dt_dyn)
-          call damp_run(blocks(iblk), blocks(iblk)%dstate(new), dt_dyn)
-          call physics_update_after_dynamics(blocks(iblk), new, dt_dyn)
+          call latlon_damp_run(blocks(iblk), blocks(iblk)%dstate(new), dt_dyn)
+          call latlon_physics_update_after_dynamics(blocks(iblk), blocks(iblk)%dstate(new), dt_dyn)
         end do
         ! ----------------------------------------------------------------------
         ! Advance to n+1 time level.
@@ -295,15 +294,15 @@ contains
         call time_advance(dt_dyn)
         ! ----------------------------------------------------------------------
         !                            Tracer Advection
-        call adv_run_tracers(new, old)
+        call latlon_adv_run_tracers(new, old)
         ! ----------------------------------------------------------------------
         !                                Physics
         call test_forcing_run(dt_dyn, old)
         if (baroclinic) then
           do iblk = 1, size(blocks)
             call prepare_physics(blocks(iblk), old)
-            call physics_run(blocks(iblk), blocks(iblk)%dstate(old), dt_phys)
-            call physics_update_after_physics(blocks(iblk), old, dt_phys)
+            call latlon_physics_run(blocks(iblk), blocks(iblk)%dstate(old), dt_phys)
+            call latlon_physics_update_after_physics(blocks(iblk), blocks(iblk)%dstate(old), dt_phys)
           end do
         end if
         ! ----------------------------------------------------------------------
@@ -324,13 +323,12 @@ contains
 
     call log_final()
     call time_final()
-    call interp_final()
     call gas_mixture_final()
     call vert_coord_final()
     call tracer_final()
-    call pgf_final()
-    call adv_final()
-    call damp_final()
+    call latlon_pgf_final()
+    call latlon_adv_final()
+    call latlon_damp_final()
     call history_final()
     call perf_final()
     call regrid_final()
@@ -502,10 +500,10 @@ contains
   subroutine space_operators(block, old_dstate, star_dstate, new_dstate, dtend, dt, pass, substep)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in   ) :: old_dstate
-    type(dstate_type), intent(inout) :: star_dstate
-    type(dstate_type), intent(inout) :: new_dstate
-    type(dtend_type ), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(in) :: old_dstate
+    type(latlon_dstate_type), intent(inout) :: star_dstate
+    type(latlon_dstate_type), intent(inout) :: new_dstate
+    type(latlon_dtend_type ), intent(inout) :: dtend
     real(r8), intent(in) :: dt
     integer, intent(in) :: pass
     integer, intent(in) :: substep
@@ -524,7 +522,7 @@ contains
         call calc_mfz              (block, star_dstate, dtend)
         call calc_grad_ptf         (block, star_dstate, dtend, dt)
         call calc_grad_ke          (block, star_dstate, dtend, dt)
-        call pgf_run               (block, star_dstate, dtend)
+        call latlon_pgf_run        (block, star_dstate, dtend)
         call calc_coriolis         (block, star_dstate, dtend, dt, substep)
         call calc_wedudlev_wedvdlev(block, star_dstate, dtend, dt)
 
@@ -535,7 +533,7 @@ contains
       else
         call calc_grad_mf          (block, star_dstate)
         call calc_grad_ke          (block, star_dstate, dtend, dt)
-        call pgf_run               (block, star_dstate, dtend)
+        call latlon_pgf_run        (block, star_dstate, dtend)
         call calc_coriolis         (block, star_dstate, dtend, dt, substep)
 
         do k = mesh%full_kds, mesh%full_kde
@@ -581,7 +579,7 @@ contains
     case (backward_pass)
       if (nonhydrostatic) call nh_solve(block, old_dstate, star_dstate, new_dstate, dt)
       call operators_prepare(block, new_dstate, dt, pass, substep)
-      call pgf_run                 (block, new_dstate , dtend)
+      call latlon_pgf_run   (block, new_dstate , dtend)
 
       dtend%update_u  = .true.
       dtend%update_v  = .true.
@@ -602,4 +600,4 @@ contains
 
   end subroutine prepare_physics
 
-end module gmcore_mod
+end module latlon_gmcore_mod

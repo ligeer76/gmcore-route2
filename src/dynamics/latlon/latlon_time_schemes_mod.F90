@@ -17,13 +17,13 @@
 !   - Jianghao Li
 ! ==============================================================================
 
-module time_schemes_mod
+module latlon_time_schemes_mod
 
   use flogger
   use const_mod
   use namelist_mod
   use latlon_block_mod
-  use operators_mod
+  use latlon_space_operators_mod
   use latlon_parallel_mod
   use latlon_process_mod, only: proc
   use physics_mod
@@ -43,31 +43,31 @@ module time_schemes_mod
 
   interface
     subroutine space_operators_interface(block, old_dstate, star_dstate, new_dstate, dtend, dt, pass, substep)
-      import latlon_block_type, dstate_type, dtend_type, r8
+      import latlon_block_type, latlon_dstate_type, latlon_dtend_type, r8
       type(latlon_block_type), intent(inout) :: block
-      type(dstate_type), intent(in   ) :: old_dstate
-      type(dstate_type), intent(inout) :: star_dstate
-      type(dstate_type), intent(inout) :: new_dstate
-      type(dtend_type ), intent(inout) :: dtend
+      type(latlon_dstate_type), intent(in   ) :: old_dstate
+      type(latlon_dstate_type), intent(inout) :: star_dstate
+      type(latlon_dstate_type), intent(inout) :: new_dstate
+      type(latlon_dtend_type ), intent(inout) :: dtend
       real(r8), intent(in) :: dt
       integer, intent(in) :: pass
       integer, intent(in) :: substep
     end subroutine space_operators_interface
 
     subroutine step_interface(space_operators, block, old_dstate, star_dstate, new_dstate, dtend, dt, substep)
-      import space_operators_interface, latlon_block_type, dstate_type, dtend_type, r8
+      import space_operators_interface, latlon_block_type, latlon_dstate_type, latlon_dtend_type, r8
       procedure(space_operators_interface) space_operators
       type(latlon_block_type), intent(inout) :: block
-      type(dstate_type), intent(in   ) :: old_dstate
-      type(dstate_type), intent(inout) :: star_dstate
-      type(dstate_type), intent(inout) :: new_dstate
-      type(dtend_type ), intent(inout) :: dtend
+      type(latlon_dstate_type), intent(in   ) :: old_dstate
+      type(latlon_dstate_type), intent(inout) :: star_dstate
+      type(latlon_dstate_type), intent(inout) :: new_dstate
+      type(latlon_dtend_type ), intent(inout) :: dtend
       real(r8), intent(in) :: dt
       integer, intent(in) :: substep
     end subroutine step_interface
 
     subroutine time_integrator_interface(space_operators, block, old, new, dt)
-      import latlon_block_type, dtend_type, dstate_type, space_operators_interface, r8
+      import latlon_block_type, latlon_dtend_type, latlon_dstate_type, space_operators_interface, r8
       procedure(space_operators_interface) space_operators
       type(latlon_block_type), intent(inout) :: block
       integer, intent(in) :: old
@@ -115,10 +115,10 @@ contains
 
     procedure(space_operators_interface) space_operators
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in   ) :: old_dstate
-    type(dstate_type), intent(inout) :: star_dstate
-    type(dstate_type), intent(inout) :: new_dstate
-    type(dtend_type ), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(in   ) :: old_dstate
+    type(latlon_dstate_type), intent(inout) :: star_dstate
+    type(latlon_dstate_type), intent(inout) :: new_dstate
+    type(latlon_dtend_type ), intent(inout) :: dtend
     real(r8), intent(in) :: dt
     integer, intent(in) :: substep
 
@@ -131,10 +131,10 @@ contains
 
     procedure(space_operators_interface) space_operators
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in   ) :: old_dstate
-    type(dstate_type), intent(inout) :: star_dstate
-    type(dstate_type), intent(inout) :: new_dstate
-    type(dtend_type ), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(in) :: old_dstate
+    type(latlon_dstate_type), intent(inout) :: star_dstate
+    type(latlon_dstate_type), intent(inout) :: new_dstate
+    type(latlon_dtend_type ), intent(inout) :: dtend
     real(r8), intent(in) :: dt
     integer, intent(in) :: substep
 
@@ -148,9 +148,9 @@ contains
   subroutine update_state(block, dtend, old_dstate, new_dstate, dt, pass, substep)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dtend_type ), intent(inout) :: dtend
-    type(dstate_type), intent(in   ) :: old_dstate
-    type(dstate_type), intent(inout) :: new_dstate
+    type(latlon_dtend_type), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(in) :: old_dstate
+    type(latlon_dstate_type), intent(inout) :: new_dstate
     real(r8), intent(in) :: dt
     integer, intent(in) :: pass
     integer, intent(in) :: substep
@@ -159,7 +159,7 @@ contains
     real(r8) c, lat0
     real(r8) tmp(block%mesh%full_ids-1:block%mesh%full_ide+1)
 
-    call physics_add_tend_in_rk_substep(block, dtend, pass)
+    call latlon_physics_add_tend_in_rk_substep(block, dtend, pass)
 
     associate (mesh   => block%mesh  , &
                dmgsdt => dtend%dmgsdt, &
@@ -352,4 +352,4 @@ contains
 
   end subroutine euler
 
-end module time_schemes_mod
+end module latlon_time_schemes_mod

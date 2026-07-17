@@ -7,7 +7,7 @@
 ! WARRANTY. You may contact authors for helping or cooperation.
 ! ==============================================================================
 
-module dp_coupling_mod
+module latlon_dp_coupling_mod
 
   use const_mod
   use namelist_mod
@@ -31,19 +31,19 @@ module dp_coupling_mod
 
   private
 
-  public dp_coupling_d2p
-  public dp_coupling_p2d
+  public latlon_dp_coupling_d2p
+  public latlon_dp_coupling_p2d
 
 contains
 
-  subroutine dp_coupling_d2p(block, dstate)
+  subroutine latlon_dp_coupling_d2p(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in) :: dstate
+    type(latlon_dstate_type), intent(in) :: dstate
 
     if (physics_suite == 'N/A') return
 
-    call perf_start('dp_coupling_d2p')
+    call perf_start('latlon_dp_coupling_d2p')
 
     select case (physics_suite)
     case ('simple_physics:v6', 'simple_physics:kessler')
@@ -60,14 +60,14 @@ contains
       if (proc%is_root()) call log_error('Unknown physics suite ' // trim(physics_suite) // '!', __FILE__, __LINE__)
     end select
 
-    call perf_stop('dp_coupling_d2p')
+    call perf_stop('latlon_dp_coupling_d2p')
 
   contains
 
     subroutine common_d2p(block, dstate, tracers, pstate)
 
       type(latlon_block_type), intent(in) :: block
-      type(dstate_type), intent(in) :: dstate
+      type(latlon_dstate_type), intent(in) :: dstate
       type(tracers_type), intent(in) :: tracers
       class(physics_state_type), intent(inout) :: pstate
 
@@ -201,13 +201,13 @@ contains
 
     end subroutine common_d2p
 
-  end subroutine dp_coupling_d2p
+  end subroutine latlon_dp_coupling_d2p
 
-  subroutine dp_coupling_p2d(block, dstate, pdtend, dt)
+  subroutine latlon_dp_coupling_p2d(block, dstate, pdtend, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in) :: dstate
-    type(pdtend_type), intent(inout) :: pdtend
+    type(latlon_dstate_type), intent(in) :: dstate
+    type(latlon_pdtend_type), intent(inout) :: pdtend
     real(r8), intent(in) :: dt
 
     integer iblk
@@ -239,11 +239,11 @@ contains
     subroutine common_p2d(block, dstate, tracers, pstate, ptend, pdtend)
 
       type(latlon_block_type), intent(inout) :: block
-      type(dstate_type), intent(in) :: dstate
+      type(latlon_dstate_type), intent(in) :: dstate
       type(tracers_type), intent(in) :: tracers
       class(physics_state_type), intent(in) :: pstate
       class(physics_tend_type), intent(inout) :: ptend
-      type(pdtend_type), intent(inout) :: pdtend
+      type(latlon_pdtend_type), intent(inout) :: pdtend
 
       integer i, j, k, m, icol
       real(r8) t, pt, p, pk, dp, qv, dtdt, dqvdt, ddmgdt, dmgdt
@@ -373,6 +373,6 @@ contains
 
     end subroutine common_p2d
 
-  end subroutine dp_coupling_p2d
+  end subroutine latlon_dp_coupling_p2d
 
-end module dp_coupling_mod
+end module latlon_dp_coupling_mod

@@ -16,6 +16,7 @@ module physics_mesh_mod
   private
 
   public physics_mesh_type
+  public mesh
 
   type physics_mesh_type
     integer :: ncol = 0
@@ -52,6 +53,8 @@ module physics_mesh_mod
     procedure :: clear => physics_mesh_clear
     final physics_mesh_final
   end type physics_mesh_type
+
+  type(physics_mesh_type), allocatable :: mesh(:)
 
 contains
 

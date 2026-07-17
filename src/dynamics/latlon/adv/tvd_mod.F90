@@ -4,7 +4,7 @@ module tvd_mod
   use namelist_mod
   use latlon_process_mod
   use latlon_block_mod
-  use adv_batch_mod
+  use latlon_adv_batch_mod
 
   implicit none
 

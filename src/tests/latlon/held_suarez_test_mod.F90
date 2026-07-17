@@ -67,7 +67,7 @@ contains
 
     type(latlon_block_type), intent(in) :: block
     real(r8), intent(in) :: dt
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     real(r8) kv, kt, teq, p_p0
     integer i, j, k

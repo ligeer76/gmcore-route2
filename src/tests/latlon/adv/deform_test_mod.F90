@@ -5,7 +5,7 @@ module deform_test_mod
   use sphere_geometry_mod
   use latlon_parallel_mod
   use latlon_block_mod
-  use adv_mod
+  use latlon_adv_mod
   use tracer_mod
 
   implicit none

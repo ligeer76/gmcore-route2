@@ -7,36 +7,36 @@
 ! WARRANTY. You may contact authors for helping or cooperation.
 ! ==============================================================================
 
-module div_damp_mod
+module latlon_div_damp_mod
 
   use const_mod
   use math_mod
   use namelist_mod
   use latlon_parallel_mod
   use latlon_block_mod
-  use operators_mod
+  use latlon_space_operators_mod
   use filter_mod
 
   implicit none
 
   private
 
-  public div_damp_init
-  public div_damp_final
-  public div_damp_run
+  public latlon_div_damp_init
+  public latlon_div_damp_final
+  public latlon_div_damp_run
 
   real(r8), allocatable :: cx(:,:), cy(:,:)
 
 contains
 
-  subroutine div_damp_init()
+  subroutine latlon_div_damp_init()
 
     real(r8) r, lat0, c1, c2
     integer j, k
 
     if (.not. use_div_damp) return
 
-    call div_damp_final()
+    call latlon_div_damp_final()
 
     allocate(cx(global_mesh%full_nlat,global_mesh%full_nlev))
     allocate(cy(global_mesh%half_nlat,global_mesh%full_nlev))
@@ -82,19 +82,19 @@ contains
       end do
     end select
 
-  end subroutine div_damp_init
+  end subroutine latlon_div_damp_init
 
-  subroutine div_damp_final()
+  subroutine latlon_div_damp_final()
 
     if (allocated(cx)) deallocate(cx)
     if (allocated(cy)) deallocate(cy)
 
-  end subroutine div_damp_final
+  end subroutine latlon_div_damp_final
 
-  subroutine div_damp_run(block, dstate, dt)
+  subroutine latlon_div_damp_run(block, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(8), intent(in) :: dt
 
     integer i, j, k
@@ -148,6 +148,6 @@ contains
     end select
     end associate
 
-  end subroutine div_damp_run
+  end subroutine latlon_div_damp_run
 
-end module div_damp_mod
+end module latlon_div_damp_mod

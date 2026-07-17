@@ -5,7 +5,7 @@ program gmcore_prepare
   use time_mod
   use latlon_initial_mod
   use namelist_mod
-  use gmcore_mod
+  use latlon_gmcore_mod
   use prepare_mod
 
   implicit none

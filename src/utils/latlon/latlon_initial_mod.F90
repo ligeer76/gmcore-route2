@@ -21,7 +21,7 @@ module latlon_initial_mod
   use tracer_mod
   use latlon_parallel_mod
   use latlon_operators_mod
-  use operators_mod
+  use latlon_space_operators_mod
   use prepare_mod
   use latlon_process_mod, only: proc
 

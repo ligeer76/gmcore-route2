@@ -18,7 +18,7 @@ module prepare_mod
   use latlon_topo_mod
   use latlon_bkg_mod
   use latlon_ref_mod
-  use operators_mod
+  use latlon_space_operators_mod
   use tracer_mod
 
   implicit none

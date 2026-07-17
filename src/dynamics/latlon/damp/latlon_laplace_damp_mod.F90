@@ -19,7 +19,7 @@
 !   - Li Dong <dongli@lasg.iap.ac.cn>
 ! ==============================================================================
 
-module laplace_damp_mod
+module latlon_laplace_damp_mod
 
   ! ∂q       n+1    2n
   ! -- = (-1)    K ∇ q
@@ -40,45 +40,45 @@ module laplace_damp_mod
 
   private
 
-  public laplace_damp_init
-  public laplace_damp_final
-  public laplace_damp_run
-  public laplace_damp
+  public latlon_laplace_damp_init
+  public latlon_laplace_damp_final
+  public latlon_laplace_damp_run
+  public latlon_laplace_damp
 
-  interface laplace_damp
-    module procedure laplace_damp_2d
-    module procedure laplace_damp_3d
-  end interface laplace_damp
+  interface latlon_laplace_damp
+    module procedure latlon_laplace_damp_2d
+    module procedure latlon_laplace_damp_3d
+  end interface latlon_laplace_damp
 
 contains
 
-  subroutine laplace_damp_init()
+  subroutine latlon_laplace_damp_init()
 
     integer k
 
-    call laplace_damp_final()
+    call latlon_laplace_damp_final()
 
-  end subroutine laplace_damp_init
+  end subroutine latlon_laplace_damp_init
 
-  subroutine laplace_damp_final()
+  subroutine latlon_laplace_damp_final()
 
-  end subroutine laplace_damp_final
+  end subroutine latlon_laplace_damp_final
 
-  subroutine laplace_damp_run(block, dstate, dt)
+  subroutine latlon_laplace_damp_run(block, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
-    ! call laplace_damp(block, dstate%u_lon, laplace_damp_order, laplace_damp_coef * dt, block%aux%dudt_damp)
-    ! call laplace_damp(block, dstate%v_lat, laplace_damp_order, laplace_damp_coef * dt, block%aux%dvdt_damp)
+    ! call latlon_laplace_damp(block, dstate%u_lon, laplace_damp_order, laplace_damp_coef * dt, block%aux%dudt_damp)
+    ! call latlon_laplace_damp(block, dstate%v_lat, laplace_damp_order, laplace_damp_coef * dt, block%aux%dvdt_damp)
     if (nonhydrostatic) then
-      call laplace_damp(block, dstate%w_lev, laplace_damp_order, laplace_damp_coef * dt, block%aux%dwdt_damp)
+      call latlon_laplace_damp(block, dstate%w_lev, laplace_damp_order, laplace_damp_coef * dt, block%aux%dwdt_damp)
     end if
 
-  end subroutine laplace_damp_run
+  end subroutine latlon_laplace_damp_run
 
-  subroutine laplace_damp_2d(block, f, order, coef)
+  subroutine latlon_laplace_damp_2d(block, f, order, coef)
 
     type(latlon_block_type), intent(inout) :: block
     type(latlon_field2d_type), intent(inout) :: f
@@ -90,7 +90,7 @@ contains
 
     call wait_halo(f)
 
-    call perf_start('laplace_damp_2d')
+    call perf_start('latlon_laplace_damp_2d')
 
     c0 = (-1)**(order / 2) * coef
 
@@ -138,11 +138,11 @@ contains
 
     call fill_halo(f)
 
-    call perf_stop('laplace_damp_2d')
+    call perf_stop('latlon_laplace_damp_2d')
 
-  end subroutine laplace_damp_2d
+  end subroutine latlon_laplace_damp_2d
 
-  subroutine laplace_damp_3d(block, f, order, coef, df)
+  subroutine latlon_laplace_damp_3d(block, f, order, coef, df)
 
     type(latlon_block_type), intent(inout) :: block
     type(latlon_field3d_type), intent(inout) :: f
@@ -155,7 +155,7 @@ contains
 
     call wait_halo(f)
 
-    call perf_start('laplace_damp_3d')
+    call perf_start('latlon_laplace_damp_3d')
 
     c0 = (-1)**(order / 2) * coef
 
@@ -333,8 +333,8 @@ contains
 
     call fill_halo(f, async=.true.)
 
-    call perf_stop('laplace_damp_3d')
+    call perf_stop('latlon_laplace_damp_3d')
 
-  end subroutine laplace_damp_3d
+  end subroutine latlon_laplace_damp_3d
 
-end module laplace_damp_mod
+end module latlon_laplace_damp_mod

@@ -18,6 +18,8 @@ module namelist_mod
   character(30)   :: planet                   = 'earth'
   logical         :: use_aqua_planet          = .false.
 
+  character(10)   :: mesh_type                = 'latlon'
+
   integer         :: start_time(5)            = 0
   integer         :: end_time(5)              = 0
   real(r8)        :: run_hours                = 0
@@ -479,6 +481,7 @@ contains
       write(*, *) 'time_scheme            = ', trim(time_scheme)
       write(*, *) 'save_dyn_calc          = ', to_str(save_dyn_calc)
       write(*, *) 'pdc_type               = ', to_str(pdc_type)
+    if (mesh_type == 'latlon') then
       write(*, *) 'ptend_pole_avg         = ', to_str(ptend_pole_avg)
       write(*, *) 'filter_wave_speed      = ', filter_wave_speed
       write(*, *) 'filter_coef_a          = ', filter_coef_a
@@ -486,6 +489,7 @@ contains
       write(*, *) 'filter_coef_c          = ', filter_coef_c
       write(*, *) 'filter_gauss_sigma     = ', filter_gauss_sigma
       write(*, *) 'filter_min_width       = ', filter_min_width
+    end if
       write(*, *) 'pgf_scheme             = ', trim(pgf_scheme)
       write(*, *) 'bg_adv_scheme          = ', trim(bg_adv_scheme)
       write(*, *) 'pt_adv_scheme          = ', trim(pt_adv_scheme)
@@ -535,8 +539,8 @@ contains
       write(*, *) 'div_damp_pole          = ', to_str(div_damp_pole, 3)
       write(*, *) 'div_damp_lat0          = ', to_str(div_damp_lat0, 3)
     end if
+    if (mesh_type == 'latlon' .and. use_vor_damp) then
       write(*, *) 'use_vor_damp           = ', to_str(use_vor_damp)
-    if (use_vor_damp) then
       write(*, *) 'vor_damp_cycles        = ', to_str(vor_damp_cycles)
       write(*, *) 'vor_damp_order         = ', to_str(vor_damp_order)
       write(*, *) 'vor_damp_coef2         = ', vor_damp_coef2
@@ -564,8 +568,8 @@ contains
       write(*, *) 'laplace_damp_order     = ', to_str(laplace_damp_order)
       write(*, *) 'laplace_damp_coef      = ', laplace_damp_coef
     end if
+    if (mesh_type == 'latlon' .and. use_pole_damp) then
       write(*, *) 'use_pole_damp          = ', to_str(use_pole_damp)
-    if (use_pole_damp) then
       write(*, *) 'pole_damp_coef         = ', pole_damp_coef
       write(*, *) 'pole_damp_lat0         = ', pole_damp_lat0
     end if
@@ -596,10 +600,12 @@ contains
     call fiona_add_att(tag, 'pt_adv_scheme', pt_adv_scheme)
     call fiona_add_att(tag, 'nh_adv_scheme', nh_adv_scheme)
     call fiona_add_att(tag, 'physics_suite', physics_suite)
-    call fiona_add_att(tag, 'filter_coef_a', filter_coef_a)
-    call fiona_add_att(tag, 'filter_coef_b', filter_coef_b)
-    call fiona_add_att(tag, 'filter_coef_c', filter_coef_c)
-    call fiona_add_att(tag, 'filter_gauss_sigma', filter_gauss_sigma)
+    if (mesh_type == 'latlon') then
+      call fiona_add_att(tag, 'filter_coef_a', filter_coef_a)
+      call fiona_add_att(tag, 'filter_coef_b', filter_coef_b)
+      call fiona_add_att(tag, 'filter_coef_c', filter_coef_c)
+      call fiona_add_att(tag, 'filter_gauss_sigma', filter_gauss_sigma)
+    end if
     call fiona_add_att(tag, 'use_zs_grad_filter', merge(1, 0, use_zs_grad_filter))
     if (use_zs_grad_filter) then
       call fiona_add_att(tag, 'zs_grad_filter_order', zs_grad_filter_order)
@@ -632,10 +638,12 @@ contains
       call fiona_add_att(tag, 'laplace_damp_order', laplace_damp_order)
       call fiona_add_att(tag, 'laplace_damp_coef', laplace_damp_coef)
     end if
-    call fiona_add_att(tag, 'use_pole_damp', merge(1, 0, use_pole_damp))
-    if (use_pole_damp) then
-      call fiona_add_att(tag, 'pole_damp_coef', pole_damp_coef)
-      call fiona_add_att(tag, 'pole_damp_lat0', pole_damp_lat0)
+    if (mesh_type == 'latlon') then
+      call fiona_add_att(tag, 'use_pole_damp', merge(1, 0, use_pole_damp))
+      if (use_pole_damp) then
+        call fiona_add_att(tag, 'pole_damp_coef', pole_damp_coef)
+        call fiona_add_att(tag, 'pole_damp_lat0', pole_damp_lat0)
+      end if
     end if
 
   end subroutine namelist_add_atts

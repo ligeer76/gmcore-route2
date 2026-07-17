@@ -26,7 +26,7 @@
 !   - Li Dong (Institute of Atmospheric Physics, Chinese Academy of Sciences)
 ! ==============================================================================
 
-module adv_batch_mod
+module latlon_adv_batch_mod
 
   use flogger
   use container
@@ -44,12 +44,12 @@ module adv_batch_mod
 
   private
 
-  public adv_batch_type
-  public adv_fill_vhalo
+  public latlon_adv_batch_type
+  public latlon_adv_fill_vhalo
 
   ! Different tracers can be combined into one batch, and advected in different
   ! time steps.
-  type adv_batch_type
+  type latlon_adv_batch_type
     character(strlen_scheme) :: scheme_h = 'N/A'
     character(strlen_scheme) :: scheme_v = 'N/A'
     character(strlen_loc   ) :: loc  = 'cell'
@@ -100,27 +100,27 @@ module adv_batch_mod
     type(latlon_field3d_type) qx
     type(latlon_field3d_type) qy
     ! Background batch
-    type(adv_batch_type), pointer :: bg => null()
+    type(latlon_adv_batch_type), pointer :: bg => null()
   contains
-    procedure :: init       => adv_batch_init
-    procedure :: clear      => adv_batch_clear
-    procedure :: copy_m_old => adv_batch_copy_m_old
-    procedure :: set_wind   => adv_batch_set_wind
-    procedure :: accum_wind => adv_batch_accum_wind
-    procedure :: calc_cflxy_mass   => adv_batch_calc_cflxy_mass
-    procedure :: calc_cflxy_tracer => adv_batch_calc_cflxy_tracer
-    procedure :: calc_cflz_mass    => adv_batch_calc_cflz_mass
-    procedure :: calc_cflz_tracer  => adv_batch_calc_cflz_tracer
-    procedure, private :: prepare_semilag_h => adv_batch_prepare_semilag_h
-    procedure, private :: prepare_semilag_v => adv_batch_prepare_semilag_v
-    final :: adv_batch_final
-  end type adv_batch_type
+    procedure :: init       => latlon_adv_batch_init
+    procedure :: clear      => latlon_adv_batch_clear
+    procedure :: copy_m_old => latlon_adv_batch_copy_m_old
+    procedure :: set_wind   => latlon_adv_batch_set_wind
+    procedure :: accum_wind => latlon_adv_batch_accum_wind
+    procedure :: calc_cflxy_mass   => latlon_adv_batch_calc_cflxy_mass
+    procedure :: calc_cflxy_tracer => latlon_adv_batch_calc_cflxy_tracer
+    procedure :: calc_cflz_mass    => latlon_adv_batch_calc_cflz_mass
+    procedure :: calc_cflz_tracer  => latlon_adv_batch_calc_cflz_tracer
+    procedure, private :: prepare_semilag_h => latlon_adv_batch_prepare_semilag_h
+    procedure, private :: prepare_semilag_v => latlon_adv_batch_prepare_semilag_v
+    final :: latlon_adv_batch_final
+  end type latlon_adv_batch_type
 
 contains
 
-  subroutine adv_batch_init(this, filter_mesh, filter_halo, mesh, halo, scheme, batch_loc, batch_name, dt, dynamic, passive, semilag, idx, bg)
+  subroutine latlon_adv_batch_init(this, filter_mesh, filter_halo, mesh, halo, scheme, batch_loc, batch_name, dt, dynamic, passive, semilag, idx, bg)
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
     type(latlon_mesh_type), intent(in), target :: filter_mesh
     type(latlon_halo_type), intent(in) :: filter_halo(:)
     type(latlon_mesh_type), intent(in), target :: mesh
@@ -133,7 +133,7 @@ contains
     logical, intent(in) :: passive
     logical, intent(in) :: semilag
     integer, intent(in), optional :: idx(:)
-    class(adv_batch_type), intent(in), target, optional :: bg
+    class(latlon_adv_batch_type), intent(in), target, optional :: bg
 
     character(10) loc0, locx, locy, locz
 
@@ -540,11 +540,11 @@ contains
 
     this%initialized = .true.
 
-  end subroutine adv_batch_init
+  end subroutine latlon_adv_batch_init
 
-  subroutine adv_batch_clear(this)
+  subroutine latlon_adv_batch_clear(this)
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
 
     class(*), pointer :: field
     integer i
@@ -573,22 +573,22 @@ contains
     this%nstep       = 0
     this%step        = 0
 
-  end subroutine adv_batch_clear
+  end subroutine latlon_adv_batch_clear
 
-  subroutine adv_batch_copy_m_old(this, m)
+  subroutine latlon_adv_batch_copy_m_old(this, m)
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
     type(latlon_field3d_type), intent(in) :: m
 
     call this%m%copy(m)
-    call adv_fill_vhalo(this%m, no_negvals=.true.)
+    call latlon_adv_fill_vhalo(this%m, no_negvals=.true.)
     if (.not. this%passive .or. this%semilag) call fill_halo(this%m, async=.true.)
 
-  end subroutine adv_batch_copy_m_old
+  end subroutine latlon_adv_batch_copy_m_old
 
-  subroutine adv_batch_set_wind(this, u, v, w, mfx, mfy, mfz, m, dt)
+  subroutine latlon_adv_batch_set_wind(this, u, v, w, mfx, mfy, mfz, m, dt)
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
     type(latlon_field3d_type), intent(in) :: u
     type(latlon_field3d_type), intent(in) :: v
     type(latlon_field3d_type), intent(in), optional :: w
@@ -598,7 +598,7 @@ contains
     type(latlon_field3d_type), intent(in), optional :: m
     real(r8), intent(in), optional :: dt
 
-    call perf_start('adv_batch_set_wind')
+    call perf_start('latlon_adv_batch_set_wind')
 
     call this%u%link(u)
     call this%v%link(v)
@@ -613,15 +613,15 @@ contains
       call this%prepare_semilag_v(dt)
     end if
 
-    call perf_stop('adv_batch_set_wind')
+    call perf_stop('latlon_adv_batch_set_wind')
 
-  end subroutine adv_batch_set_wind
+  end subroutine latlon_adv_batch_set_wind
 
-  subroutine adv_batch_accum_wind(this, u, v, mfx, mfy, mfz, dt)
+  subroutine latlon_adv_batch_accum_wind(this, u, v, mfx, mfy, mfz, dt)
 
     ! FIXME: We do not need to accumulate u and v.
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
     type(latlon_field3d_type), intent(in) :: u
     type(latlon_field3d_type), intent(in) :: v
     type(latlon_field3d_type), intent(in) :: mfx
@@ -662,11 +662,11 @@ contains
       end if
     end if
 
-  end subroutine adv_batch_accum_wind
+  end subroutine latlon_adv_batch_accum_wind
 
-  subroutine adv_batch_calc_cflxy_mass(this, u, v, cflx, cfly, u_frac, v_frac, dt)
+  subroutine latlon_adv_batch_calc_cflxy_mass(this, u, v, cflx, cfly, u_frac, v_frac, dt)
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
     type(latlon_field3d_type), intent(in) :: u
     type(latlon_field3d_type), intent(in) :: v
     type(latlon_field3d_type), intent(inout) :: cflx
@@ -694,11 +694,11 @@ contains
     end do
     end associate
 
-  end subroutine adv_batch_calc_cflxy_mass
+  end subroutine latlon_adv_batch_calc_cflxy_mass
 
-  subroutine adv_batch_calc_cflxy_tracer(this, mx, my, mfx, mfy, cflx, cfly, mfx_frac, mfy_frac, dt)
+  subroutine latlon_adv_batch_calc_cflxy_tracer(this, mx, my, mfx, mfy, cflx, cfly, mfx_frac, mfy_frac, dt)
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
     type(latlon_field3d_type), intent(inout) :: mx
     type(latlon_field3d_type), intent(inout) :: my
     type(latlon_field3d_type), intent(in) :: mfx
@@ -712,7 +712,7 @@ contains
     real(r8) mc, dm
     integer ks, ke, i, j, k, l
 
-    call perf_start('adv_batch_calc_cflxy_tracer')
+    call perf_start('latlon_adv_batch_calc_cflxy_tracer')
 
     associate (mesh => this%mesh)
     select case (this%loc)
@@ -823,13 +823,13 @@ contains
     end select
     end associate
 
-    call perf_stop('adv_batch_calc_cflxy_tracer')
+    call perf_stop('latlon_adv_batch_calc_cflxy_tracer')
 
-  end subroutine adv_batch_calc_cflxy_tracer
+  end subroutine latlon_adv_batch_calc_cflxy_tracer
 
-  subroutine adv_batch_calc_cflz_mass(this, dt)
+  subroutine latlon_adv_batch_calc_cflz_mass(this, dt)
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
     real(r8), intent(in) :: dt
 
     real(r8) dz
@@ -866,11 +866,11 @@ contains
     end do
     end associate
 
-  end subroutine adv_batch_calc_cflz_mass
+  end subroutine latlon_adv_batch_calc_cflz_mass
 
-  subroutine adv_batch_calc_cflz_tracer(this, m, mfz, cflz, mfz_frac, dt)
+  subroutine latlon_adv_batch_calc_cflz_tracer(this, m, mfz, cflz, mfz_frac, dt)
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
     type(latlon_field3d_type), intent(in) :: m
     type(latlon_field3d_type), intent(in) :: mfz
     type(latlon_field3d_type), intent(inout) :: cflz
@@ -938,11 +938,11 @@ contains
     end select
     end associate
 
-  end subroutine adv_batch_calc_cflz_tracer
+  end subroutine latlon_adv_batch_calc_cflz_tracer
 
-  subroutine adv_batch_prepare_semilag_h(this, dt)
+  subroutine latlon_adv_batch_prepare_semilag_h(this, dt)
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
     real(r8), intent(in), optional :: dt
 
     real(r8) dt_opt
@@ -974,11 +974,11 @@ contains
     end if
     end associate
 
-  end subroutine adv_batch_prepare_semilag_h
+  end subroutine latlon_adv_batch_prepare_semilag_h
 
-  subroutine adv_batch_prepare_semilag_v(this, dt)
+  subroutine latlon_adv_batch_prepare_semilag_v(this, dt)
 
-    class(adv_batch_type), intent(inout) :: this
+    class(latlon_adv_batch_type), intent(inout) :: this
     real(r8), intent(in), optional :: dt
 
     real(r8) dt_opt
@@ -996,17 +996,17 @@ contains
     end if
     end associate
 
-  end subroutine adv_batch_prepare_semilag_v
+  end subroutine latlon_adv_batch_prepare_semilag_v
 
-  subroutine adv_batch_final(this)
+  subroutine latlon_adv_batch_final(this)
 
-    type(adv_batch_type), intent(inout) :: this
+    type(latlon_adv_batch_type), intent(inout) :: this
 
     call this%clear()
 
-  end subroutine adv_batch_final
+  end subroutine latlon_adv_batch_final
 
-  subroutine adv_fill_vhalo(f, no_negvals)
+  subroutine latlon_adv_fill_vhalo(f, no_negvals)
 
     type(latlon_field3d_type), intent(inout) :: f
     logical, intent(in) :: no_negvals
@@ -1025,7 +1025,7 @@ contains
       kms = f%mesh%half_kms
       kme = f%mesh%half_kme
     case default
-      stop 'Unhandled branch in adv_fill_vhalo!'
+      stop 'Unhandled branch in latlon_adv_fill_vhalo!'
     end select
 
     ! Set upper and lower boundary conditions.
@@ -1058,6 +1058,6 @@ contains
       end do
     end if
 
-  end subroutine adv_fill_vhalo
+  end subroutine latlon_adv_fill_vhalo
 
-end module adv_batch_mod
+end module latlon_adv_batch_mod

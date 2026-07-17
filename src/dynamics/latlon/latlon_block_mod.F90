@@ -4,11 +4,11 @@ module latlon_block_mod
   use container
   use flogger
   use namelist_mod
-  use latlon_mesh_mod, mesh_type => latlon_mesh_type
-  use latlon_halo_mod, halo_type => latlon_halo_type
+  use latlon_mesh_mod
+  use latlon_halo_mod
   use dynamics_types_mod
   use physics_types_mod
-  use adv_batch_mod
+  use latlon_adv_batch_mod
   use filter_types_mod
   use accum_mod
 
@@ -19,31 +19,31 @@ module latlon_block_mod
   public latlon_block_type
   public blocks
   public global_mesh
-  public mesh_type
-  public halo_type
-  public static_type
-  public dstate_type
-  public dtend_type
-  public pdtend_type
+  public latlon_mesh_type
+  public latlon_halo_type
+  public latlon_static_type
+  public latlon_dstate_type
+  public latlon_dtend_type
+  public latlon_pdtend_type
   public accum_type
 
   type latlon_block_type
     integer id
-    type(mesh_type) filter_mesh
-    type(mesh_type) mesh
-    type(static_type) static
-    type(dstate_type), allocatable :: dstate(:)
-    type(dtend_type) dtend
-    type(pdtend_type) pdtend
-    type(aux_array_type) aux
-    type(adv_batch_type) adv_batch_bg
-    type(adv_batch_type) adv_batch_pt
-    type(adv_batch_type) adv_batch_nh
-    type(adv_batch_type), allocatable :: adv_batches(:)
+    type(latlon_mesh_type) filter_mesh
+    type(latlon_mesh_type) mesh
+    type(latlon_static_type) static
+    type(latlon_dstate_type), allocatable :: dstate(:)
+    type(latlon_dtend_type) dtend
+    type(latlon_pdtend_type) pdtend
+    type(latlon_aux_array_type) aux
+    type(latlon_adv_batch_type) adv_batch_bg
+    type(latlon_adv_batch_type) adv_batch_pt
+    type(latlon_adv_batch_type) adv_batch_nh
+    type(latlon_adv_batch_type), allocatable :: adv_batches(:)
     type(filter_type) big_filter
     type(filter_type) small_filter
-    type(halo_type), allocatable :: filter_halo(:)
-    type(halo_type), allocatable :: halo(:)
+    type(latlon_halo_type), allocatable :: filter_halo(:)
+    type(latlon_halo_type), allocatable :: halo(:)
     type(array_type) accum_list
   contains
     procedure :: init_stage1 => latlon_block_init_stage1

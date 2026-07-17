@@ -16,7 +16,7 @@ program gmcore_driver
   use latlon_parallel_mod
   use latlon_initial_mod
   use latlon_restart_mod
-  use gmcore_mod
+  use latlon_gmcore_mod
   use mountain_zonal_flow_test_mod
   use rossby_haurwitz_wave_test_mod
   use jet_zonal_flow_test_mod

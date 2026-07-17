@@ -7,7 +7,7 @@
 ! WARRANTY. You may contact authors for helping or cooperation.
 ! ==============================================================================
 
-module pgf_swm_mod
+module latlon_pgf_swm_mod
 
   use const_mod
   use latlon_block_mod
@@ -16,11 +16,11 @@ module pgf_swm_mod
 
 contains
 
-  subroutine pgf_swm_run(block, dstate, dtend)
+  subroutine latlon_pgf_swm_run(block, dstate, dtend)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
-    type(dtend_type ), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(inout) :: dstate
+    type(latlon_dtend_type), intent(inout) :: dtend
 
     real(r8) tmp
     integer i, j, k
@@ -53,6 +53,6 @@ contains
     end do
     end associate
 
-  end subroutine pgf_swm_run
+  end subroutine latlon_pgf_swm_run
 
-end module pgf_swm_mod
+end module latlon_pgf_swm_mod

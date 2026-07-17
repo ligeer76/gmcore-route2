@@ -23,7 +23,7 @@ module latlon_bkg_mod
   use latlon_interp_mod
   use vert_interp_mod
   use tracer_mod
-  use operators_mod
+  use latlon_space_operators_mod
 
   implicit none
 

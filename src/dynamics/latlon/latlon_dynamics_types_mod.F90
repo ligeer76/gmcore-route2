@@ -20,15 +20,15 @@ module dynamics_types_mod
 
   private
 
-  public dstate_type
-  public dtend_type
-  public pdtend_type
-  public static_type
-  public aux_array_type
+  public latlon_dstate_type
+  public latlon_dtend_type
+  public latlon_pdtend_type
+  public latlon_static_type
+  public latlon_aux_array_type
 
   ! NOTE:
   !   Variables with '_lon', '_lat' and '_lev' are on the half grids on the corresponding direction.
-  type dstate_type
+  type latlon_dstate_type
     integer :: id = 0
     type(array_type) fields
     type(latlon_field3d_type) u_lon
@@ -55,12 +55,12 @@ module dynamics_types_mod
     real(r8) te, te_ke, te_ie, te_pe
     real(r8) tpe
   contains
-    procedure :: init  => dstate_init
-    procedure :: clear => dstate_clear
-    final dstate_final
-  end type dstate_type
+    procedure :: init  => latlon_dstate_init
+    procedure :: clear => latlon_dstate_clear
+    final latlon_dstate_final
+  end type latlon_dstate_type
 
-  type dtend_type
+  type latlon_dtend_type
     type(array_type) fields
     type(latlon_field3d_type) dudt
     type(latlon_field3d_type) dvdt
@@ -83,13 +83,13 @@ module dynamics_types_mod
     logical :: update_pt  = .false.
     logical :: update_mgs = .false.
   contains
-    procedure :: init        => dtend_init
-    procedure :: reset_flags => dtend_reset_flags
-    procedure :: clear       => dtend_clear
-    final dtend_final
-  end type dtend_type
+    procedure :: init        => latlon_dtend_init
+    procedure :: reset_flags => latlon_dtend_reset_flags
+    procedure :: clear       => latlon_dtend_clear
+    final latlon_dtend_final
+  end type latlon_dtend_type
 
-  type pdtend_type
+  type latlon_pdtend_type
     integer :: pass = 0
     type(array_type) fields
     logical updated_u
@@ -103,13 +103,13 @@ module dynamics_types_mod
     logical, allocatable :: updated_q(:)
     type(latlon_field4d_type) dqdt
   contains
-    procedure :: init        => pdtend_init
-    procedure :: reset_flags => pdtend_reset_flags
-    procedure :: clear       => pdtend_clear
-    final pdtend_final
-  end type pdtend_type
+    procedure :: init        => latlon_pdtend_init
+    procedure :: reset_flags => latlon_pdtend_reset_flags
+    procedure :: clear       => latlon_pdtend_clear
+    final latlon_pdtend_final
+  end type latlon_pdtend_type
 
-  type static_type
+  type latlon_static_type
     type(array_type) fields
     type(latlon_field2d_type) landmask
     ! Topography
@@ -122,13 +122,13 @@ module dynamics_types_mod
     type(latlon_field2d_type) ref_ps_smth
     type(latlon_field2d_type) ref_ps_perb
   contains
-    procedure :: init_stage1 => static_init_stage1
-    procedure :: init_stage2 => static_init_stage2
-    procedure :: clear       => static_clear
-    final static_final
-  end type static_type
+    procedure :: init_stage1 => latlon_static_init_stage1
+    procedure :: init_stage2 => latlon_static_init_stage2
+    procedure :: clear       => latlon_static_clear
+    final latlon_static_final
+  end type latlon_static_type
 
-  type aux_array_type
+  type latlon_aux_array_type
     type(array_type) fields
     ! Smagorinsky damping variables
     type(latlon_field3d_type) smag_t      ! Tension strain
@@ -201,16 +201,16 @@ module dynamics_types_mod
     type(latlon_field3d_type) adv_w_lev
     type(latlon_field3d_type) adv_gz_lev
   contains
-    procedure :: init  => aux_array_init
-    procedure :: clear => aux_array_clear
-    final aux_array_final
-  end type aux_array_type
+    procedure :: init  => latlon_aux_array_init
+    procedure :: clear => latlon_aux_array_clear
+    final latlon_aux_array_final
+  end type latlon_aux_array_type
 
 contains
 
-  subroutine dstate_init(this, filter_mesh, filter_halo, mesh, halo)
+  subroutine latlon_dstate_init(this, filter_mesh, filter_halo, mesh, halo)
 
-    class(dstate_type), intent(inout), target :: this
+    class(latlon_dstate_type), intent(inout), target :: this
     type(latlon_mesh_type), intent(in) :: filter_mesh
     type(latlon_halo_type), intent(in) :: filter_halo(:)
     type(latlon_mesh_type), intent(in) :: mesh
@@ -508,11 +508,11 @@ contains
         call this%ps%link(this%p_lev, mesh%half_nlev)
     end if
 
-  end subroutine dstate_init
+  end subroutine latlon_dstate_init
 
-  subroutine dstate_clear(this)
+  subroutine latlon_dstate_clear(this)
 
-    class(dstate_type), intent(inout) :: this
+    class(latlon_dstate_type), intent(inout) :: this
 
     class(*), pointer :: field
     integer i
@@ -530,19 +530,19 @@ contains
     end do
     call this%fields%clear()
 
-  end subroutine dstate_clear
+  end subroutine latlon_dstate_clear
 
-  subroutine dstate_final(this)
+  subroutine latlon_dstate_final(this)
 
-    type(dstate_type), intent(inout) :: this
+    type(latlon_dstate_type), intent(inout) :: this
 
     call this%clear()
 
-  end subroutine dstate_final
+  end subroutine latlon_dstate_final
 
-  subroutine dtend_init(this, filter_mesh, filter_halo, mesh, halo)
+  subroutine latlon_dtend_init(this, filter_mesh, filter_halo, mesh, halo)
 
-    class(dtend_type), intent(inout) :: this
+    class(latlon_dtend_type), intent(inout) :: this
     type(latlon_mesh_type), intent(in) :: filter_mesh
     type(latlon_halo_type), intent(in) :: filter_halo(:)
     type(latlon_mesh_type), intent(in) :: mesh
@@ -697,11 +697,11 @@ contains
     end if
 #endif
 
-  end subroutine dtend_init
+  end subroutine latlon_dtend_init
 
-  subroutine dtend_reset_flags(this, pass)
+  subroutine latlon_dtend_reset_flags(this, pass)
 
-    class(dtend_type), intent(inout) :: this
+    class(latlon_dtend_type), intent(inout) :: this
     integer, intent(in) :: pass
 
     select case (pass)
@@ -722,11 +722,11 @@ contains
       call log_error('Unsupportted branch!', __FILE__, __LINE__)
     end select
 
-  end subroutine dtend_reset_flags
+  end subroutine latlon_dtend_reset_flags
 
-  subroutine dtend_clear(this)
+  subroutine latlon_dtend_clear(this)
 
-    class(dtend_type), intent(inout) :: this
+    class(latlon_dtend_type), intent(inout) :: this
 
     class(*), pointer :: field
     integer i
@@ -744,19 +744,19 @@ contains
     end do
     call this%fields%clear()
 
-  end subroutine dtend_clear
+  end subroutine latlon_dtend_clear
 
-  subroutine dtend_final(this)
+  subroutine latlon_dtend_final(this)
 
-    type(dtend_type), intent(inout) :: this
+    type(latlon_dtend_type), intent(inout) :: this
 
     call this%clear()
 
-  end subroutine dtend_final
+  end subroutine latlon_dtend_final
 
-  subroutine pdtend_init(this, pass, filter_mesh, filter_halo, mesh, halo)
+  subroutine latlon_pdtend_init(this, pass, filter_mesh, filter_halo, mesh, halo)
 
-    class(pdtend_type), intent(inout) :: this
+    class(latlon_pdtend_type), intent(inout) :: this
     integer, intent(in) :: pass
     type(latlon_mesh_type), intent(in) :: filter_mesh
     type(latlon_halo_type), intent(in) :: filter_halo(:)
@@ -822,11 +822,11 @@ contains
     if (allocated(this%updated_q)) deallocate(this%updated_q)
     allocate(this%updated_q(ntracers))
 
-  end subroutine pdtend_init
+  end subroutine latlon_pdtend_init
 
-  subroutine pdtend_reset_flags(this)
+  subroutine latlon_pdtend_reset_flags(this)
 
-    class(pdtend_type), intent(inout) :: this
+    class(latlon_pdtend_type), intent(inout) :: this
 
     this%updated_u   = .false.
     this%updated_v   = .false.
@@ -834,11 +834,11 @@ contains
     this%updated_mgs = .false.
     if (allocated(this%updated_q)) this%updated_q = .false.
 
-  end subroutine pdtend_reset_flags
+  end subroutine latlon_pdtend_reset_flags
 
-  subroutine pdtend_clear(this)
+  subroutine latlon_pdtend_clear(this)
 
-    class(pdtend_type), intent(inout) :: this
+    class(latlon_pdtend_type), intent(inout) :: this
 
     class(*), pointer :: field
     integer i
@@ -859,19 +859,19 @@ contains
     if (allocated(this%updated_q)) deallocate(this%updated_q)
     call this%fields%clear()
 
-  end subroutine pdtend_clear
+  end subroutine latlon_pdtend_clear
 
-  subroutine pdtend_final(this)
+  subroutine latlon_pdtend_final(this)
 
-    type(pdtend_type), intent(inout) :: this
+    type(latlon_pdtend_type), intent(inout) :: this
 
     call this%clear()
 
-  end subroutine pdtend_final
+  end subroutine latlon_pdtend_final
 
-  subroutine static_init_stage1(this, filter_mesh, filter_halo, mesh, halo)
+  subroutine latlon_static_init_stage1(this, filter_mesh, filter_halo, mesh, halo)
 
-    class(static_type), intent(inout) :: this
+    class(latlon_static_type), intent(inout) :: this
     type(latlon_mesh_type), intent(in) :: filter_mesh
     type(latlon_halo_type), intent(in) :: filter_halo(:)
     type(latlon_mesh_type), intent(in) :: mesh
@@ -968,18 +968,18 @@ contains
       restart           =.true.                                              , &
       field             =this%ref_ps_perb                                    )
 
-  end subroutine static_init_stage1
+  end subroutine latlon_static_init_stage1
 
-  subroutine static_init_stage2(this, mesh)
+  subroutine latlon_static_init_stage2(this, mesh)
 
-    class(static_type), intent(inout) :: this
+    class(latlon_static_type), intent(inout) :: this
     type(latlon_mesh_type), intent(in) :: mesh
 
-  end subroutine static_init_stage2
+  end subroutine latlon_static_init_stage2
 
-  subroutine static_clear(this)
+  subroutine latlon_static_clear(this)
 
-    class(static_type), intent(inout) :: this
+    class(latlon_static_type), intent(inout) :: this
 
     class(*), pointer :: field
     integer i
@@ -997,19 +997,19 @@ contains
     end do
     call this%fields%clear()
 
-  end subroutine static_clear
+  end subroutine latlon_static_clear
 
-  subroutine static_final(this)
+  subroutine latlon_static_final(this)
 
-    type(static_type), intent(inout) :: this
+    type(latlon_static_type), intent(inout) :: this
 
     call this%clear()
 
-  end subroutine static_final
+  end subroutine latlon_static_final
 
-  subroutine aux_array_init(this, filter_mesh, filter_halo, mesh, halo)
+  subroutine latlon_aux_array_init(this, filter_mesh, filter_halo, mesh, halo)
 
-    class(aux_array_type), intent(inout) :: this
+    class(latlon_aux_array_type), intent(inout) :: this
     type(latlon_mesh_type), intent(in) :: filter_mesh
     type(latlon_halo_type), intent(in) :: filter_halo(:)
     type(latlon_mesh_type), intent(in) :: mesh
@@ -1746,11 +1746,11 @@ contains
         field           =this%adv_gz_lev                                     )
     end if
 
-  end subroutine aux_array_init
+  end subroutine latlon_aux_array_init
 
-  subroutine aux_array_clear(this)
+  subroutine latlon_aux_array_clear(this)
 
-    class(aux_array_type), intent(inout) :: this
+    class(latlon_aux_array_type), intent(inout) :: this
 
     class(*), pointer :: field
     integer i
@@ -1768,14 +1768,14 @@ contains
     end do
     call this%fields%clear()
 
-  end subroutine aux_array_clear
+  end subroutine latlon_aux_array_clear
 
-  subroutine aux_array_final(this)
+  subroutine latlon_aux_array_final(this)
 
-    type(aux_array_type), intent(inout) :: this
+    type(latlon_aux_array_type), intent(inout) :: this
 
     call this%clear()
 
-  end subroutine aux_array_final
+  end subroutine latlon_aux_array_final
 
 end module dynamics_types_mod

@@ -7,7 +7,7 @@
 ! WARRANTY. You may contact authors for helping or cooperation.
 ! ==============================================================================
 
-module pgf_lin97_mod
+module latlon_pgf_lin97_mod
 
   use flogger
   use const_mod
@@ -20,11 +20,11 @@ module pgf_lin97_mod
 
 contains
 
-  subroutine pgf_lin97_run(block, dstate, dtend)
+  subroutine latlon_pgf_lin97_run(block, dstate, dtend)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
-    type(dtend_type ), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(inout) :: dstate
+    type(latlon_dtend_type), intent(inout) :: dtend
 
     real(r8) dpk24, dpk13, dgz13, dgz42, L, tmp
     integer i, j, k
@@ -129,6 +129,6 @@ contains
     end do
     end associate
 
-  end subroutine pgf_lin97_run
+  end subroutine latlon_pgf_lin97_run
 
-end module pgf_lin97_mod
+end module latlon_pgf_lin97_mod

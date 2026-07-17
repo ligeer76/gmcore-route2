@@ -6,7 +6,7 @@ module steady_state_pgf_test_mod
   use latlon_parallel_mod
   use latlon_block_mod
   use formula_mod
-  use operators_mod
+  use latlon_space_operators_mod
 
   implicit none
 

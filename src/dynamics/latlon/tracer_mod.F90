@@ -13,11 +13,8 @@ module tracer_mod
   use string
   use const_mod, only: r8
   use namelist_mod
-  use latlon_block_mod
-  use latlon_parallel_mod
   use latlon_process_mod, only: proc
   use tracer_types_mod
-  use interp_mod
 
   implicit none
 
@@ -57,6 +54,8 @@ contains
 
   subroutine tracer_init_stage1()
 
+    use latlon_block_mod
+
     integer iblk
 
     call tracer_final()
@@ -78,6 +77,8 @@ contains
   end subroutine tracer_init_stage1
 
   subroutine tracer_init_stage2()
+
+    use latlon_block_mod
 
     integer iblk
 
@@ -208,6 +209,10 @@ contains
 
   subroutine tracer_calc_qm(block)
 
+    use latlon_block_mod
+    use latlon_parallel_mod
+    use latlon_interp_mod
+
     type(latlon_block_type), intent(in) :: block
 
     integer i, j, k, m, is, ie, js, je
@@ -236,7 +241,7 @@ contains
         end do
       end if
     end do
-    if (nonhydrostatic) call interp_run(qm, qm_lev, extrap=.false.)
+    if (nonhydrostatic) call latlon_interp(qm, qm_lev, extrap=.false.)
     end associate
 
   end subroutine tracer_calc_qm

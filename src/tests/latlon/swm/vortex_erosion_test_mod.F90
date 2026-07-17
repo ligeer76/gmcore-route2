@@ -63,7 +63,7 @@ contains
   subroutine vortex_erosion_test_apply_forcing(block, static)
 
     type(latlon_block_type), intent(in) :: block
-    type(static_type), intent(inout) :: static
+    type(latlon_static_type), intent(inout) :: static
     integer i, j, k
     real(8) hs, elapsed_days, at, b_lat, y
 

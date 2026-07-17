@@ -1,8 +1,8 @@
-module weno_mod
+module latlon_weno_mod
 
   use const_mod
   use namelist_mod
-  use adv_batch_mod
+  use latlon_adv_batch_mod
   use latlon_field_types_mod
   use latlon_parallel_mod
   use perf_mod
@@ -11,16 +11,16 @@ module weno_mod
 
   private
 
-  public weno_calc_tracer_hflx
-  public weno_calc_tracer_vflx
+  public latlon_weno_calc_tracer_hflx
+  public latlon_weno_calc_tracer_vflx
   public weno3
   public weno5
 
 contains
 
-  subroutine weno_calc_tracer_hflx(batch, q, qmfx, qmfy, dt)
+  subroutine latlon_weno_calc_tracer_hflx(batch, q, qmfx, qmfy, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: q
     type(latlon_field3d_type), intent(inout) :: qmfx
     type(latlon_field3d_type), intent(inout) :: qmfy
@@ -28,7 +28,7 @@ contains
 
     integer ks, ke, i, j, k
 
-    call perf_start('weno_calc_tracer_hflx')
+    call perf_start('latlon_weno_calc_tracer_hflx')
 
     associate (mesh => q%mesh   , &
                mfx  => batch%mfx, & ! in
@@ -70,20 +70,20 @@ contains
     call fill_halo(qmfy, west_halo =.false., east_halo =.false., north_halo=.false.)
     end associate
 
-    call perf_stop('weno_calc_tracer_hflx')
+    call perf_stop('latlon_weno_calc_tracer_hflx')
 
-  end subroutine weno_calc_tracer_hflx
+  end subroutine latlon_weno_calc_tracer_hflx
 
-  subroutine weno_calc_tracer_vflx(batch, q, qmfz, dt)
+  subroutine latlon_weno_calc_tracer_vflx(batch, q, qmfz, dt)
 
-    type(adv_batch_type), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in) :: q
     type(latlon_field3d_type), intent(inout) :: qmfz
     real(r8), intent(in), optional :: dt
 
     integer i, j, k
 
-    call perf_start('weno_calc_tracer_vflx')
+    call perf_start('latlon_weno_calc_tracer_vflx')
 
     associate (mesh => q%mesh   , &
                mfz  => batch%mfz)   ! in
@@ -129,9 +129,9 @@ contains
     end select
     end associate
 
-    call perf_stop('weno_calc_tracer_vflx')
+    call perf_stop('latlon_weno_calc_tracer_vflx')
 
-  end subroutine weno_calc_tracer_vflx
+  end subroutine latlon_weno_calc_tracer_vflx
 
   pure real(r8) function weno3(dir, f) result(res)
 
@@ -199,4 +199,4 @@ contains
 
   end function weno5
 
-end module weno_mod
+end module latlon_weno_mod

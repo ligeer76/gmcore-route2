@@ -7,34 +7,34 @@
 ! WARRANTY. You may contact authors for helping or cooperation.
 ! ==============================================================================
 
-module vor_damp_mod
+module latlon_vor_damp_mod
 
   use const_mod
   use math_mod
   use namelist_mod
   use latlon_parallel_mod
   use latlon_block_mod
-  use operators_mod
+  use latlon_space_operators_mod
   use filter_mod
 
   implicit none
 
   private
 
-  public vor_damp_init
-  public vor_damp_final
-  public vor_damp_run
+  public latlon_vor_damp_init
+  public latlon_vor_damp_final
+  public latlon_vor_damp_run
 
   real(r8), allocatable :: cx(:,:), cy(:,:)
 
 contains
 
-  subroutine vor_damp_init()
+  subroutine latlon_vor_damp_init()
 
     real(r8) r, lat0
     integer j, k
 
-    call vor_damp_final()
+    call latlon_vor_damp_final()
 
     allocate(cx(global_mesh%full_nlat,global_mesh%full_nlev))
     allocate(cy(global_mesh%half_nlat,global_mesh%full_nlev))
@@ -60,19 +60,19 @@ contains
       end do
     end select
 
-  end subroutine vor_damp_init
+  end subroutine latlon_vor_damp_init
 
-  subroutine vor_damp_final()
+  subroutine latlon_vor_damp_final()
 
     if (allocated(cx)) deallocate(cx)
     if (allocated(cy)) deallocate(cy)
 
-  end subroutine vor_damp_final
+  end subroutine latlon_vor_damp_final
 
-  subroutine vor_damp_run(block, dstate, dt)
+  subroutine latlon_vor_damp_run(block, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(8), intent(in) :: dt
 
     integer i, j, k
@@ -106,6 +106,6 @@ contains
     end select
     end associate
 
-  end subroutine vor_damp_run
+  end subroutine latlon_vor_damp_run
 
-end module vor_damp_mod
+end module latlon_vor_damp_mod

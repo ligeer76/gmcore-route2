@@ -21,7 +21,7 @@ module latlon_history_mod
   use latlon_operators_mod
   use latlon_block_mod
   use tracer_mod
-  use operators_mod
+  use latlon_space_operators_mod
   use physics_mod
   use latlon_regrid_mod
 

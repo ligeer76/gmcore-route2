@@ -7,7 +7,7 @@
 ! WARRANTY. You may contact authors for helping or cooperation.
 ! ==============================================================================
 
-module adv_mod
+module latlon_adv_mod
 
   use flogger
   use string
@@ -21,28 +21,28 @@ module adv_mod
   use latlon_parallel_mod
   use latlon_process_mod, only: proc
   use tracer_mod
-  use adv_batch_mod
-  use ffsl_mod
-  use upwind_mod
-  use weno_mod
+  use latlon_adv_batch_mod
+  use latlon_ffsl_mod
+  use latlon_upwind_mod
+  use latlon_weno_mod
   use perf_mod
 
   implicit none
 
   private
 
-  public adv_init
-  public adv_prepare
-  public adv_run_mass
-  public adv_run_tracers
-  public adv_final
-  public adv_fill_vhalo
-  public adv_set_wind
-  public adv_accum_wind
-  public adv_calc_mass_hflx
-  public adv_calc_tracer_hflx
-  public adv_calc_tracer_vflx
-  public adv_batch_type
+  public latlon_adv_init
+  public latlon_adv_prepare
+  public latlon_adv_run_mass
+  public latlon_adv_run_tracers
+  public latlon_adv_final
+  public latlon_adv_fill_vhalo
+  public latlon_adv_set_wind
+  public latlon_adv_accum_wind
+  public latlon_adv_calc_mass_hflx
+  public latlon_adv_calc_tracer_hflx
+  public latlon_adv_calc_tracer_vflx
+  public latlon_adv_batch_type
 
   public swift_prepare
 
@@ -54,13 +54,13 @@ module adv_mod
 
 contains
 
-  subroutine adv_init()
+  subroutine latlon_adv_init()
 
     integer iblk, ibat, itra, n, idx(1000)
 
-    call adv_final()
+    call latlon_adv_final()
 
-    call ffsl_init()
+    call latlon_ffsl_init()
 
     ! Initialize advection batches.
     do iblk = 1, size(blocks)
@@ -121,15 +121,15 @@ contains
       end do
     end if
 
-  end subroutine adv_init
+  end subroutine latlon_adv_init
 
-  subroutine adv_prepare(itime)
+  subroutine latlon_adv_prepare(itime)
 
     integer, intent(in) :: itime
 
     integer iblk, i
 
-    call perf_start('adv_prepare')
+    call perf_start('latlon_adv_prepare')
 
     if (.not. restart) then
       do iblk = 1, size(blocks)
@@ -141,13 +141,13 @@ contains
       end do
     end if
 
-    call perf_stop('adv_prepare')
+    call perf_stop('latlon_adv_prepare')
 
-  end subroutine adv_prepare
+  end subroutine latlon_adv_prepare
 
-  subroutine adv_calc_mass_hflx(batch, m, mfx, mfy, dt)
+  subroutine latlon_adv_calc_mass_hflx(batch, m, mfx, mfy, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(inout) :: m
     type(latlon_field3d_type), intent(inout) :: mfx
     type(latlon_field3d_type), intent(inout) :: mfy
@@ -161,16 +161,16 @@ contains
 
     select case (batch%scheme_h)
     case ('upwind')
-      call upwind_calc_mass_hflx(batch, m, mfx, mfy, dt_opt)
+      call latlon_upwind_calc_mass_hflx(batch, m, mfx, mfy, dt_opt)
     case ('ffsl')
-      call ffsl_calc_mass_hflx_swift(batch, m, mfx, mfy, dt_opt)
+      call latlon_ffsl_calc_mass_hflx_swift(batch, m, mfx, mfy, dt_opt)
     end select
 
-  end subroutine adv_calc_mass_hflx
+  end subroutine latlon_adv_calc_mass_hflx
 
-  subroutine adv_calc_mass_vflx(batch, m, mfz, dt)
+  subroutine latlon_adv_calc_mass_vflx(batch, m, mfz, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: m
     type(latlon_field3d_type), intent(inout) :: mfz
     real(r8), intent(in), optional :: dt
@@ -181,14 +181,14 @@ contains
 
     select case (batch%scheme_v)
     case ('ffsl')
-      call ffsl_calc_mass_vflx(batch, m, mfz, dt_opt)
+      call latlon_ffsl_calc_mass_vflx(batch, m, mfz, dt_opt)
     end select
 
-  end subroutine adv_calc_mass_vflx
+  end subroutine latlon_adv_calc_mass_vflx
 
-  subroutine adv_calc_tracer_hflx(batch, q, qmfx, qmfy, dt)
+  subroutine latlon_adv_calc_tracer_hflx(batch, q, qmfx, qmfy, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: q
     type(latlon_field3d_type), intent(inout) :: qmfx
     type(latlon_field3d_type), intent(inout) :: qmfy
@@ -200,18 +200,18 @@ contains
 
     select case (batch%scheme_h)
     case ('upwind')
-      call upwind_calc_tracer_hflx(batch, q, qmfx, qmfy, dt_opt)
+      call latlon_upwind_calc_tracer_hflx(batch, q, qmfx, qmfy, dt_opt)
     case ('weno')
-      call weno_calc_tracer_hflx(batch, q, qmfx, qmfy, dt_opt)
+      call latlon_weno_calc_tracer_hflx(batch, q, qmfx, qmfy, dt_opt)
     case ('ffsl')
-      call ffsl_calc_tracer_hflx_swift(batch, q, qmfx, qmfy, dt_opt)
+      call latlon_ffsl_calc_tracer_hflx_swift(batch, q, qmfx, qmfy, dt_opt)
     end select
 
-  end subroutine adv_calc_tracer_hflx
+  end subroutine latlon_adv_calc_tracer_hflx
 
-  subroutine adv_calc_tracer_vflx(batch, q, qmfz, dt)
+  subroutine latlon_adv_calc_tracer_vflx(batch, q, qmfz, dt)
 
-    type(adv_batch_type     ), intent(inout) :: batch
+    type(latlon_adv_batch_type), intent(inout) :: batch
     type(latlon_field3d_type), intent(in   ) :: q
     type(latlon_field3d_type), intent(inout) :: qmfz
     real(r8), intent(in), optional :: dt
@@ -222,16 +222,16 @@ contains
 
     select case (batch%scheme_v)
     case ('upwind')
-      call upwind_calc_tracer_vflx(batch, q, qmfz, dt_opt)
+      call latlon_upwind_calc_tracer_vflx(batch, q, qmfz, dt_opt)
     case ('weno')
-      call weno_calc_tracer_vflx(batch, q, qmfz, dt_opt)
+      call latlon_weno_calc_tracer_vflx(batch, q, qmfz, dt_opt)
     case ('ffsl')
-      call ffsl_calc_tracer_vflx(batch, q, qmfz, dt_opt)
+      call latlon_ffsl_calc_tracer_vflx(batch, q, qmfz, dt_opt)
     end select
 
-  end subroutine adv_calc_tracer_vflx
+  end subroutine latlon_adv_calc_tracer_vflx
 
-  subroutine adv_run_mass(old, new, dt)
+  subroutine latlon_adv_run_mass(old, new, dt)
 
     integer, intent(in) :: old
     integer, intent(in) :: new
@@ -244,7 +244,7 @@ contains
 
     dt_opt = blocks(1)%adv_batch_bg%dt; if (present(dt)) dt_opt = dt
 
-    call adv_set_wind(old)
+    call latlon_adv_set_wind(old)
 
     do iblk = 1, size(blocks)
       associate (block => blocks(iblk)                 , &
@@ -256,7 +256,7 @@ contains
                  mfy   => blocks(iblk)%adv_batch_bg%mfy, & ! work array
                  mfz   => blocks(iblk)%adv_batch_bg%mfz, & ! work array
                  dmdt  => blocks(iblk)%adv_batch_bg%qx )   ! borrowed array
-      call adv_calc_mass_hflx(batch, m_old, mfx, mfy, dt_opt)
+      call latlon_adv_calc_mass_hflx(batch, m_old, mfx, mfy, dt_opt)
       call div_operator(mfx, mfy, dmdt)
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds, mesh%full_jde
@@ -265,8 +265,8 @@ contains
           end do
         end do
       end do
-      call adv_fill_vhalo(m_new, no_negvals=.true.)
-      call adv_calc_mass_vflx(batch, m_new, mfz, dt_opt)
+      call latlon_adv_fill_vhalo(m_new, no_negvals=.true.)
+      call latlon_adv_calc_mass_vflx(batch, m_new, mfz, dt_opt)
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds, mesh%full_jde
           do i = mesh%full_ids, mesh%full_ide
@@ -278,9 +278,9 @@ contains
       end associate
     end do
 
-  end subroutine adv_run_mass
+  end subroutine latlon_adv_run_mass
 
-  subroutine adv_run_tracers(old, new)
+  subroutine latlon_adv_run_tracers(old, new)
 
     integer, intent(in) :: old
     integer, intent(in) :: new
@@ -292,7 +292,7 @@ contains
 
     if (.not. allocated(blocks(1)%adv_batches)) return
 
-    call adv_accum_wind(old)
+    call latlon_adv_accum_wind(old)
 
     do iblk = 1, size(blocks)
       associate (block => blocks(iblk)                , &
@@ -315,7 +315,7 @@ contains
                        qmfy  => batch%qmfy, & ! work array
                        qmfz  => batch%qmfz)   ! work array
             ! Calculate horizontal tracer mass flux.
-            call adv_calc_tracer_hflx(batch, q_old, qmfx, qmfy)
+            call latlon_adv_calc_tracer_hflx(batch, q_old, qmfx, qmfy)
             call div_operator(qmfx, qmfy, dqdt)
             ! Update tracer mixing ratio due to horizontal advection.
             do k = mesh%full_kds, mesh%full_kde
@@ -337,8 +337,8 @@ contains
               end do
             end do
             ! Calculate vertical tracer mass flux.
-            call adv_fill_vhalo(qxy, no_negvals=.true.)
-            call adv_calc_tracer_vflx(block%adv_batches(m), qxy, qmfz)
+            call latlon_adv_fill_vhalo(qxy, no_negvals=.true.)
+            call latlon_adv_calc_tracer_vflx(block%adv_batches(m), qxy, qmfz)
             do k = mesh%full_kds, mesh%full_kde
               do j = mesh%full_jds, mesh%full_jde
                 do i = mesh%full_ids, mesh%full_ide
@@ -378,9 +378,9 @@ contains
       end associate
     end do
 
-  end subroutine adv_run_tracers
+  end subroutine latlon_adv_run_tracers
 
-  subroutine adv_set_wind(itime)
+  subroutine latlon_adv_set_wind(itime)
 
     integer, intent(in) :: itime
 
@@ -399,15 +399,15 @@ contains
       end associate
     end do
 
-  end subroutine adv_set_wind
+  end subroutine latlon_adv_set_wind
 
-  subroutine adv_accum_wind(itime)
+  subroutine latlon_adv_accum_wind(itime)
 
     integer, intent(in) :: itime
 
     integer iblk, l
 
-    call perf_start('adv_accum_wind')
+    call perf_start('latlon_adv_accum_wind')
 
     do iblk = 1, size(blocks)
       associate (block => blocks(iblk)                    , &
@@ -427,12 +427,12 @@ contains
       end associate
     end do
 
-    call perf_stop('adv_accum_wind')
+    call perf_stop('latlon_adv_accum_wind')
 
-  end subroutine adv_accum_wind
+  end subroutine latlon_adv_accum_wind
 
-  subroutine adv_final()
+  subroutine latlon_adv_final()
 
-  end subroutine adv_final
+  end subroutine latlon_adv_final
 
-end module adv_mod
+end module latlon_adv_mod

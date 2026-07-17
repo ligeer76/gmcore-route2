@@ -1,4 +1,13 @@
-module operators_mod
+! ==============================================================================
+! This file is part of GMCORE since 2019.
+!
+! GMCORE is a dynamical core for atmospheric model.
+!
+! GMCORE is distributed in the hope that it will be useful, but WITHOUT ANY
+! WARRANTY. You may contact authors for helping or cooperation.
+! ==============================================================================
+
+module latlon_space_operators_mod
 
   use const_mod
   use perf_mod
@@ -7,13 +16,13 @@ module operators_mod
   use latlon_parallel_mod
   use latlon_field_types_mod
   use latlon_operators_mod
+  use latlon_interp_mod
   use latlon_process_mod, only: latlon_process_stop
   use formula_mod
   use namelist_mod
   use tracer_mod
-  use pgf_mod
-  use adv_mod
-  use interp_mod
+  use latlon_pgf_mod
+  use latlon_adv_mod
   use filter_mod
 
   implicit none
@@ -47,9 +56,9 @@ module operators_mod
 
   interface
     subroutine interp_pv_interface(block, dstate, dt, substep)
-      import latlon_block_type, dstate_type, r8
+      import latlon_block_type, latlon_dstate_type, r8
       type(latlon_block_type), intent(inout) :: block
-      type(dstate_type), intent(inout) :: dstate
+      type(latlon_dstate_type), intent(inout) :: dstate
       real(r8), intent(in) :: dt
       integer, intent(in) :: substep
     end subroutine interp_pv_interface
@@ -114,7 +123,7 @@ contains
   subroutine operators_prepare_2(block, dstate, dt, pass, substep)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
     integer, intent(in) :: pass
     integer, intent(in) :: substep
@@ -144,7 +153,7 @@ contains
   subroutine calc_mg(block, dstate)
 
     type(latlon_block_type), intent(in) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     integer i, j, k, is, ie, js, je
 
@@ -181,7 +190,7 @@ contains
   subroutine calc_ph(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     integer i, j, k, is, ie, js, je
 
@@ -223,7 +232,7 @@ contains
   subroutine calc_omg(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     integer i, j, k
     real(r8) sum_dmf(block%mesh%full_ids:block%mesh%full_ide, &
@@ -295,7 +304,7 @@ contains
   subroutine calc_t(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     integer i, j, k
 
@@ -337,7 +346,7 @@ contains
   subroutine calc_rhod(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     integer i, j, k
 
@@ -365,8 +374,8 @@ contains
   subroutine calc_mfz(block, dstate, dtend)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in) :: dstate
-    type(dtend_type), intent(in) :: dtend
+    type(latlon_dstate_type), intent(in) :: dstate
+    type(latlon_dtend_type), intent(in) :: dtend
 
     integer i, j, k
 
@@ -393,7 +402,7 @@ contains
   subroutine calc_ke(block, dstate, substep)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     integer, intent(in) :: substep
 
     integer i, j, k
@@ -511,7 +520,7 @@ contains
   subroutine calc_div(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     call perf_start('calc_div')
 
@@ -531,7 +540,7 @@ contains
   subroutine calc_div2(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     integer i, j, k
 
@@ -571,7 +580,7 @@ contains
   subroutine calc_gz(block, dstate)
 
     type(latlon_block_type), intent(in) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     integer i, j, k
 
@@ -606,7 +615,7 @@ contains
   subroutine calc_dmg(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
 
     integer i, j, k, l, is, ie, js, je
 
@@ -673,9 +682,9 @@ contains
       end do
     end if
 
-    call average_run(dmg, dmg_lon); call fill_halo(dmg_lon, async=.true.)
-    call average_run(dmg, dmg_lat); call fill_halo(dmg_lat, async=.true.)
-    call interp_run (dmg, dmg_vtx)
+    call latlon_average(dmg, dmg_lon); call fill_halo(dmg_lon, async=.true.)
+    call latlon_average(dmg, dmg_lat); call fill_halo(dmg_lat, async=.true.)
+    call latlon_interp (dmg, dmg_vtx)
     end associate
 
     call perf_stop('calc_dmg')
@@ -685,7 +694,7 @@ contains
   subroutine calc_mf(block, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
 
     integer i, j, k
@@ -722,8 +731,8 @@ contains
       end do
     end do
 
-    call interp_run(u_lon, u_lat)
-    call interp_run(v_lat, v_lon)
+    call latlon_interp(u_lon, u_lat)
+    call latlon_interp(v_lat, v_lon)
     end associate
 
     call perf_stop('calc_mf')
@@ -733,7 +742,7 @@ contains
   subroutine calc_vor(block, dstate, with_halo)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     logical, intent(in), optional :: with_halo
 
     integer i, j, k
@@ -793,7 +802,7 @@ contains
   subroutine calc_pv(block, dstate, substep)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     integer, intent(in) :: substep
 
     integer i, j, k
@@ -822,7 +831,7 @@ contains
   subroutine interp_pv_midpoint(block, dstate, dt, substep)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
     integer, intent(in) :: substep
 
@@ -859,7 +868,7 @@ contains
   subroutine interp_pv_upwind(block, dstate, dt, substep)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
     integer, intent(in) :: substep
 
@@ -942,7 +951,7 @@ contains
   subroutine interp_pv_weno(block, dstate, dt, substep)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
     integer, intent(in) :: substep
 
@@ -1025,8 +1034,8 @@ contains
   subroutine calc_coriolis(block, dstate, dtend, dt, substep)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
-    type(dtend_type), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(inout) :: dstate
+    type(latlon_dtend_type), intent(inout) :: dtend
     real(r8), intent(in) :: dt
     integer, intent(in) :: substep
 
@@ -1094,8 +1103,8 @@ contains
   subroutine calc_grad_ke(block, dstate, dtend, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
-    type(dtend_type), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(inout) :: dstate
+    type(latlon_dtend_type), intent(inout) :: dtend
     real(r8), intent(in) :: dt
 
     real(r8) tmp
@@ -1138,7 +1147,7 @@ contains
   subroutine calc_grad_mf(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in) :: dstate
+    type(latlon_dstate_type), intent(in) :: dstate
 
     call perf_start('calc_grad_mf')
 
@@ -1156,8 +1165,8 @@ contains
   subroutine calc_grad_ptf(block, dstate, dtend, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(inout) :: dstate
-    type(dtend_type ), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(inout) :: dstate
+    type(latlon_dtend_type), intent(inout) :: dtend
     real(r8), intent(in) :: dt
 
     integer i, j, k
@@ -1180,10 +1189,10 @@ contains
                dptdt   => dtend%dptdt            )   ! out
     call block%adv_batch_pt%set_wind(u=u_lon, v=v_lat, mfx=mfx_lon, mfy=mfy_lat, mfz=mfz_lev, m=dmg, dt=dt)
     call swift_prepare(block%adv_batch_pt, dt)
-    call adv_calc_tracer_hflx(block%adv_batch_pt, pt, ptfx, ptfy, dt)
+    call latlon_adv_calc_tracer_hflx(block%adv_batch_pt, pt, ptfx, ptfy, dt)
     call div_operator(ptfx, ptfy, dptdt)
-    call adv_fill_vhalo(pt, no_negvals=.true.)
-    call adv_calc_tracer_vflx(block%adv_batch_pt, pt, ptfz, dt)
+    call latlon_adv_fill_vhalo(pt, no_negvals=.true.)
+    call latlon_adv_calc_tracer_vflx(block%adv_batch_pt, pt, ptfz, dt)
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%full_jds, mesh%full_jde
         do i = mesh%full_ids, mesh%full_ide
@@ -1200,8 +1209,8 @@ contains
   subroutine calc_dmgsdt(block, dstate, dtend)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in) :: dstate
-    type(dtend_type), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(in) :: dstate
+    type(latlon_dtend_type), intent(inout) :: dtend
 
     integer i, j, k
 
@@ -1227,8 +1236,8 @@ contains
   subroutine calc_wedudlev_wedvdlev(block, dstate, dtend, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(dstate_type), intent(in) :: dstate
-    type(dtend_type), intent(inout) :: dtend
+    type(latlon_dstate_type), intent(in) :: dstate
+    type(latlon_dtend_type), intent(inout) :: dtend
     real(r8), intent(in) :: dt
 
     real(r8) tmp
@@ -1250,8 +1259,8 @@ contains
                mfz_lev_lat => block%aux%mfz_lev_lat, & ! out
                dudt        => dtend%dudt           , & ! out
                dvdt        => dtend%dvdt           )   ! out
-    call interp_run(mfz_lev, mfz_lev_lon)
-    call interp_run(mfz_lev, mfz_lev_lat)
+    call latlon_interp(mfz_lev, mfz_lev_lon)
+    call latlon_interp(mfz_lev, mfz_lev_lat)
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
         do i = mesh%half_ids, mesh%half_ide
@@ -1286,4 +1295,4 @@ contains
 
   end subroutine calc_wedudlev_wedvdlev
 
-end module operators_mod
+end module latlon_space_operators_mod
