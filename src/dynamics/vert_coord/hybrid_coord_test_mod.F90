@@ -11,8 +11,7 @@ module hybrid_coord_test_mod
 
   use flogger
   use const_mod
-  use latlon_mesh_mod
-  use latlon_parallel_types_mod
+  use namelist_mod
 
   implicit none
 
@@ -46,7 +45,7 @@ contains
     real(r8), intent(out) :: hyai(16)
     real(r8), intent(out) :: hybi(16)
 
-    if (global_mesh%full_nlev /= 15 .and. proc%is_root()) then
+    if (nlev /= 15) then
       call log_error('nlev should be 15 in namelist!')
     end if
 
@@ -98,7 +97,7 @@ contains
     real(r8), intent(out) :: hyai(16)
     real(r8), intent(out) :: hybi(16)
 
-    if (global_mesh%full_nlev /= 15 .and. proc%is_root()) then
+    if (nlev /= 15) then
       call log_error('nlev should be 15 in namelist!')
     end if
 
@@ -150,7 +149,7 @@ contains
     real(r8), intent(out) :: hyai(27)
     real(r8), intent(out) :: hybi(27)
 
-    if (global_mesh%full_nlev /= 26 .and. proc%is_root()) then
+    if (nlev /= 26) then
       call log_error('nlev should be 26 in namelist!')
     end if
 
@@ -221,7 +220,7 @@ contains
     real(r8), intent(out) :: hyai(31)
     real(r8), intent(out) :: hybi(31)
 
-    if (global_mesh%full_nlev /= 30 .and. proc%is_root()) then
+    if (nlev /= 30) then
       call log_error('nlev should be 30 in namelist!')
     end if
 
@@ -303,7 +302,7 @@ contains
     real(r8), intent(out) :: hyai(27)
     real(r8), intent(out) :: hybi(27)
 
-    if (global_mesh%full_nlev /= 26 .and. proc%is_root()) then
+    if (nlev /= 26) then
       call log_error('nlev should be 26 in namelist!')
     end if
 
@@ -375,7 +374,7 @@ contains
     real(r8), intent(out) :: hyai(33)
     real(r8), intent(out) :: hybi(33)
 
-    if (global_mesh%full_nlev /= 32 .and. proc%is_root()) then
+    if (nlev /= 32) then
       call log_error('nlev should be 32 in namelist!')
     end if
 
@@ -459,7 +458,7 @@ contains
     real(r8), intent(out) :: hyai(61)
     real(r8), intent(out) :: hybi(61)
 
-    if (global_mesh%full_nlev /= 60 .and. proc%is_root()) then
+    if (nlev /= 60) then
       call log_error('nlev should be 60 in namelist!')
     end if
 
@@ -525,8 +524,8 @@ contains
 
     ptop = p0 * exp(-g * ztop / rd / t0)
     eta_top = ptop / p0
-    deta = (1 - eta_top) / global_mesh%full_nlev
-    do k = 1, global_mesh%half_nlev
+    deta = (1 - eta_top) / nlev
+    do k = 1, nlev + 1
       eta = eta_top + (k - 1) * deta
       hyai(k) = eta
       hybi(k) = 0
@@ -541,7 +540,7 @@ contains
     real(r8), intent(out) :: hyai(65)
     real(r8), intent(out) :: hybi(65)
 
-    if (global_mesh%full_nlev /= 64 .and. proc%is_root()) then
+    if (nlev /= 64) then
       call log_error('nlev should be 64 in namelist!')
     end if
 
@@ -688,7 +687,7 @@ contains
     real(r8), intent(out) :: hyai(41)
     real(r8), intent(out) :: hybi(41)
 
-    if (global_mesh%full_nlev /= 40 .and. proc%is_root()) then
+    if (nlev /= 40) then
       call log_error('nlev should be 40 in namelist!')
     end if
 
@@ -791,7 +790,7 @@ contains
     real(r8), intent(out) :: hyai(41)
     real(r8), intent(out) :: hybi(41)
 
-    if (global_mesh%full_nlev /= 40 .and. proc%is_root()) then
+    if (nlev /= 40) then
       call log_error('nlev should be 40 in namelist!')
     end if
 
@@ -893,7 +892,7 @@ contains
     real(r8), intent(out) :: hyai(61)
     real(r8), intent(out) :: hybi(61)
 
-    if (global_mesh%full_nlev /= 60 .and. proc%is_root()) then
+    if (nlev /= 60) then
       call log_error('nlev should be 60 in namelist!')
     end if
 
@@ -1036,7 +1035,7 @@ contains
     real(r8), intent(out) :: hyai(61)
     real(r8), intent(out) :: hybi(61)
 
-    if (global_mesh%full_nlev /= 60 .and. proc%is_root()) then
+    if (nlev /= 60) then
       call log_error('nlev should be 60 in namelist!')
     end if
 
@@ -1178,7 +1177,7 @@ contains
     real(r8), intent(out) :: hyai(11)
     real(r8), intent(out) :: hybi(11)
 
-    if (global_mesh%full_nlev /= 10 .and. proc%is_root()) then
+    if (nlev /= 10) then
       call log_error('nlev should be 10 in namelist!')
     end if
 
@@ -1220,7 +1219,7 @@ contains
     real(r8), intent(out) :: hyai(6)
     real(r8), intent(out) :: hybi(6)
 
-    if (global_mesh%full_nlev /= 5 .and. proc%is_root()) then
+    if (nlev /= 5) then
       call log_error('nlev should be 5 in namelist!')
     end if
 
@@ -1254,7 +1253,7 @@ contains
     real(r8), intent(out) :: hyai(71)
     real(r8), intent(out) :: hybi(71)
 
-    if (global_mesh%full_nlev /= 70 .and. proc%is_root()) then
+    if (nlev /= 70) then
       call log_error('nlev should be 70 in namelist!')
     end if
 
@@ -1416,7 +1415,7 @@ contains
     real(r8), intent(out) :: hyai(33)
     real(r8), intent(out) :: hybi(33)
 
-    if (global_mesh%full_nlev /= 32 .and. proc%is_root()) then
+    if (nlev /= 32) then
       call log_error('nlev should be 32 in namelist!')
     end if
 
@@ -1502,7 +1501,7 @@ contains
     real(r8), intent(out) :: hyai(31)
     real(r8), intent(out) :: hybi(31)
 
-    if (global_mesh%full_nlev /= 30 .and. proc%is_root()) then
+    if (nlev /= 30) then
       call log_error('nlev should be 30 in namelist!')
     end if
 

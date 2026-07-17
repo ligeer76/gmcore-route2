@@ -17,5 +17,6 @@ target_sources(gmcore PRIVATE
   mars_vert_coord_mod.F90
   sigma_coord_mod.F90
   smooth_coord_mod.F90
+  vert_coord_levels_mod.F90
   vert_coord_mod.F90
 )

@@ -12,8 +12,7 @@ module smooth_coord_mod
   use const_mod
   use math_mod
   use namelist_mod
-  use latlon_mesh_mod, only: global_mesh
-  use latlon_process_mod
+  use vert_coord_levels_mod
 
   implicit none
 
@@ -80,7 +79,7 @@ contains
 
     dz = (ztop - z_lev(k0)) / (nlev - k0 + 1)
     if (dz > 1.5 * dzmax) then
-      call log_error('Upper levels may be too coarse!', __FILE__, __LINE__, pid=proc%id_model)
+      call log_error('Upper levels may be too coarse!', __FILE__, __LINE__)
     end if
 
     do k = k0 + 1, nlev + 1
@@ -123,10 +122,10 @@ contains
     allocate(bm(nlev  )); bm = 0
     allocate(cm(nlev  )); cm = 0
 
-    call compute_eta(nlev, ptop, global_mesh%half_lev(1:nlev+1))
+    call compute_eta(nlev, ptop, half_lev)
 
     do k = 1, nlev + 1
-      eta = global_mesh%half_lev(k)
+      eta = half_lev(k)
       bi(k) = compute_beta(eta, smooth_beta_b)
       ci(k) = compute_beta(eta, smooth_beta_c)
     end do
@@ -137,7 +136,7 @@ contains
     end do
 
     do k = 1, nlev
-      global_mesh%full_lev(k) = (global_mesh%half_lev(k) + global_mesh%half_lev(k+1)) * 0.5_r8
+      full_lev(k) = (half_lev(k) + half_lev(k+1)) * 0.5_r8
     end do
 
     nlevp = 0
@@ -163,7 +162,7 @@ contains
     real(r8), intent(in), optional :: ref_ps_perb
     real(r8) eta
 
-    eta = global_mesh%full_lev(k)
+    eta = full_lev(k)
     if (present(ref_ps_perb)) then
       res = bm(k) * (mgs - ref_ps_perb - ptop) + (eta - bm(k)) * (p0 - ptop) + cm(k) * ref_ps_perb + ptop
     else
@@ -180,7 +179,7 @@ contains
 
     real(r8) eta
 
-    eta = global_mesh%half_lev(k)
+    eta = half_lev(k)
     if (present(ref_ps_perb)) then
       res = bi(k) * (mgs - ref_ps_perb - ptop) + (eta - bi(k)) * (p0 - ptop) + ci(k) * ref_ps_perb + ptop
     else

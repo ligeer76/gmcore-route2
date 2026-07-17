@@ -12,8 +12,7 @@ module sigma_coord_mod
   use flogger
   use namelist_mod
   use const_mod
-  use latlon_mesh_mod
-  use latlon_parallel_types_mod
+  use vert_coord_levels_mod
   use mars_vert_coord_mod
 
   implicit none
@@ -55,7 +54,7 @@ contains
       close(10)
     end if
 
-    if (ierr /= 0 .and. .not. (baroclinic .or. advection) .and. proc%is_root()) then
+    if (ierr /= 0 .and. .not. (baroclinic .or. advection)) then
       call log_notice('Run shallow-water model.')
     end if
 
@@ -71,10 +70,10 @@ contains
     end if
 
     do k = 1, nlev
-      global_mesh%full_lev(k) = sig(k)
+      full_lev(k) = sig(k)
     end do
     do k = 1, nlev + 1
-      global_mesh%half_lev(k) = sigi(k)
+      half_lev(k) = sigi(k)
     end do
 
   end subroutine sigma_coord_init

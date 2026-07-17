@@ -21,6 +21,7 @@ module latlon_mesh_mod
   use string
   use const_mod, only: pi, pi2, pi05, radius, omega, inf, deg, eps
   use sphere_geometry_mod
+  use vert_coord_levels_mod
 
   implicit none
 
@@ -126,7 +127,7 @@ contains
 
     integer nlev_opt, id_opt, lon_hw_opt, lat_hw_opt, lev_hw_opt
     real(16) x(3), y(3), z(3)
-    integer i, j, ierr
+    integer i, j, k, ierr
 
     nlev_opt   =  1; if (present(nlev  )) nlev_opt   = nlev
     id_opt     = -1; if (present(id    )) id_opt     = id
@@ -269,6 +270,27 @@ contains
     do j = this%half_jds, this%half_jde
       this%tg_wgt_lat(1,j) = this%le_lon(j  ) / this%de_lat(j) * 0.25d0
       this%tg_wgt_lat(2,j) = this%le_lon(j+1) / this%de_lat(j) * 0.25d0
+    end do
+
+    do k = this%full_kds, this%full_kde
+      this%full_lev (k) = full_lev (k)
+      this%full_dlev(k) = full_dlev(k)
+    end do
+    do k = this%half_kds, this%half_kde
+      this%half_lev (k) = half_lev (k)
+      this%half_dlev(k) = half_dlev(k)
+    end do
+    do k = this%full_kms, this%full_kds - 1
+      this%full_dlev(k) = this%full_dlev(this%full_kds)
+    end do
+    do k = this%full_kde + 1, this%full_kme
+      this%full_dlev(k) = this%full_dlev(this%full_kde)
+    end do
+    do k = this%half_kms, this%half_kds - 1
+      this%half_dlev(k) = this%half_dlev(this%half_kds)
+    end do
+    do k = this%half_kde + 1, this%half_kme
+      this%half_dlev(k) = this%half_dlev(this%half_kde)
     end do
 
   end subroutine latlon_mesh_init_global

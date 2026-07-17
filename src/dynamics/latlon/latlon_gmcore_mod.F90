@@ -153,8 +153,8 @@ contains
 
     character(*), intent(in) :: namelist_path
 
-    call global_mesh%init_global(nlon, nlat, nlev, lon_hw=lon_hw, lat_hw=lat_hw, lev_hw=3)
     call vert_coord_init(namelist_path)
+    call global_mesh%init_global(nlon, nlat, nlev, lon_hw=lon_hw, lat_hw=lat_hw, lev_hw=3)
     call latlon_process_create_blocks()
     if (proc%is_model()) then
       associate (mesh => blocks(1)%mesh)

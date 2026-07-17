@@ -11,8 +11,7 @@ module mars_vert_coord_mod
 
   use flogger
   use const_mod
-  use latlon_mesh_mod
-  use latlon_parallel_types_mod
+  use namelist_mod
 
   implicit none
 
@@ -31,7 +30,7 @@ contains
     real(r8), intent(out) :: hyai(29)
     real(r8), intent(out) :: hybi(29)
 
-    if (global_mesh%full_nlev /= 28 .and. proc%is_root()) then
+    if (nlev /= 28) then
       call log_error('nlev should be 28 in namelist!')
     end if
 
@@ -173,7 +172,7 @@ contains
     real(r8), intent(out) :: hyai(57)
     real(r8), intent(out) :: hybi(57)
 
-    if (global_mesh%full_nlev /= 56 .and. proc%is_root()) then
+    if (nlev /= 56) then
       call log_error('nlev should be 56 in namelist!')
     end if
 

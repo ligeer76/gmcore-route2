@@ -12,11 +12,10 @@ module vert_coord_mod
   use flogger
   use const_mod
   use namelist_mod
+  use vert_coord_levels_mod
   use sigma_coord_mod
   use hybrid_coord_mod
   use smooth_coord_mod
-  use latlon_mesh_mod
-  use latlon_parallel_types_mod
 
   implicit none
 
@@ -81,19 +80,26 @@ contains
 
     integer k
 
+    call vert_coord_final()
+
+    allocate(full_lev (nlev  ))
+    allocate(half_lev (nlev+1))
+    allocate(full_dlev(nlev  ))
+    allocate(half_dlev(nlev+1))
+
     if (present(scheme)) then
-      if (vert_coord_scheme /= scheme .and. proc%is_root()) then
+      if (vert_coord_scheme /= scheme) then
         call log_notice('Change vert_coord_scheme to ' // trim(scheme) // '.')
       end if
       vert_coord_scheme = scheme
     end if
     if (present(template)) then
-      if (vert_coord_template /= template .and. proc%is_root()) then
+      if (vert_coord_template /= template) then
         call log_notice('Change vert_coord_template to ' // trim(template) // '.')
       end if
       vert_coord_template = template
     else if (baroclinic .and. (vert_coord_scheme == 'hybrid' .and. vert_coord_template == 'N/A')) then
-      if (proc%is_root()) call log_error('Parameter vert_coord_template is not set!')
+      call log_error('Parameter vert_coord_template is not set!')
     end if
 
     select case (vert_coord_scheme)
@@ -123,33 +129,20 @@ contains
     end select
 
     ! Set vertical level intervals.
-    if (global_mesh%full_nlev > 1) then
-      do k = global_mesh%full_kds, global_mesh%full_kde
-        global_mesh%full_dlev(k) = global_mesh%half_lev(k+1) - global_mesh%half_lev(k)
+    if (nlev > 1) then
+      do k = 1, nlev
+        full_dlev(k) = half_lev(k+1) - half_lev(k)
       end do
     else
-      global_mesh%full_dlev(1) = 1
+      full_dlev(1) = 1
     end if
-    do k = global_mesh%half_kds + 1, global_mesh%half_kde - 1
-      global_mesh%half_dlev(k) = global_mesh%full_lev(k) - global_mesh%full_lev(k-1)
+    do k = 2, nlev
+      half_dlev(k) = full_lev(k) - full_lev(k-1)
     end do
-    k = global_mesh%half_kds
-    global_mesh%half_dlev(k) = global_mesh%full_lev(k) - global_mesh%half_lev(k)
-    k = global_mesh%half_kde
-    global_mesh%half_dlev(k) = global_mesh%half_lev(k) - global_mesh%full_lev(k-1)
-
-    do k = global_mesh%full_kms, global_mesh%full_kds - 1
-      global_mesh%full_dlev(k) = global_mesh%full_dlev(global_mesh%full_kds)
-    end do
-    do k = global_mesh%full_kde + 1, global_mesh%full_kme
-      global_mesh%full_dlev(k) = global_mesh%full_dlev(global_mesh%full_kde)
-    end do
-    do k = global_mesh%half_kms, global_mesh%half_kds - 1
-      global_mesh%half_dlev(k) = global_mesh%half_dlev(global_mesh%half_kds)
-    end do
-    do k = global_mesh%half_kde + 1, global_mesh%half_kme
-      global_mesh%half_dlev(k) = global_mesh%half_dlev(global_mesh%half_kde)
-    end do
+    k = 1
+    half_dlev(k) = full_lev(k) - half_lev(k)
+    k = nlev + 1
+    half_dlev(k) = half_lev(k) - full_lev(k-1)
 
   end subroutine vert_coord_init
 
@@ -161,6 +154,11 @@ contains
     case ('hybrid')
       call hybrid_coord_final()
     end select
+
+    if (allocated(full_lev )) deallocate(full_lev )
+    if (allocated(half_lev )) deallocate(half_lev )
+    if (allocated(full_dlev)) deallocate(full_dlev)
+    if (allocated(half_dlev)) deallocate(half_dlev)
 
   end subroutine vert_coord_final
 
