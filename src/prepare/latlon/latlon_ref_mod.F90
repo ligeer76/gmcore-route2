@@ -1,6 +1,6 @@
 module latlon_ref_mod
 
-  use const_mod
+  use const_mod, only: r8, rd
   use namelist_mod
   use latlon_block_mod
   use latlon_parallel_mod
@@ -21,16 +21,15 @@ contains
     integer i, j, iblk
 
     if (proc%is_root()) call log_notice('Calculating reference surface pressure and its perturbation.')
-
-    select case (planet)
-    case ('earth')
-      do iblk = 1, size(blocks)
-        associate (block       => blocks(iblk)                   , &
-                   mesh        => blocks(iblk)%mesh              , &
-                   gzs         => blocks(iblk)%static%gzs        , &
-                   ref_ps      => blocks(iblk)%static%ref_ps     , &
-                   ref_ps_smth => blocks(iblk)%static%ref_ps_smth, &
-                   ref_ps_perb => blocks(iblk)%static%ref_ps_perb)
+    do iblk = 1, size(blocks)
+      associate (block       => blocks(iblk)                   , &
+                 mesh        => blocks(iblk)%mesh              , &
+                 gzs         => blocks(iblk)%static%gzs        , &
+                 ref_ps      => blocks(iblk)%static%ref_ps     , &
+                 ref_ps_smth => blocks(iblk)%static%ref_ps_smth, &
+                 ref_ps_perb => blocks(iblk)%static%ref_ps_perb)
+      select case (planet)
+      case ('earth')
         p0 = 1.0e5_r8
         t0 = 300.0_r8
         a  = 50.0_r8
@@ -39,15 +38,27 @@ contains
             ref_ps%d(i,j) = p0 * exp(-t0 / a + sqrt((t0 / a)**2 - 2 * gzs%d(i,j) / a / rd))
           end do
         end do
-        call fill_halo(ref_ps)
-        ref_ps_smth%d = ref_ps%d
-        do i = 1, 50
-          call latlon_laplace_damp(block, ref_ps_smth, 2, 1.0e6_r8)
+      case ('mars')
+        p0 = 701.0_r8
+        t0 = 170.0_r8
+        do j = mesh%full_jds, mesh%full_jde
+          do i = mesh%full_ids, mesh%full_ide
+            ref_ps%d(i,j) = p0 * exp(-gzs%d(i,j) / (rd * t0))
+          end do
         end do
-        ref_ps_perb%d = ref_ps%d - ref_ps_smth%d
-        end associate
+      case default
+        call log_error('Unknown planet!', __FILE__, __LINE__)
+      end select
+      call fill_halo(ref_ps)
+      ref_ps_smth%d = ref_ps%d
+      call fill_halo(ref_ps_smth)
+      do i = 1, smooth_ref_ps_cycles
+        call latlon_laplace_damp(block, ref_ps_smth, 2, smooth_ref_ps_coef)
       end do
-    end select
+      ref_ps_perb%d = ref_ps%d - ref_ps_smth%d
+      call fill_halo(ref_ps_perb)
+    end associate
+    end do
 
   end subroutine latlon_ref_calc_ps
 

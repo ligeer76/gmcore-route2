@@ -63,6 +63,7 @@ contains
         end do
       end do
     else
+      call wait_halo(p_lev)
       do k = mesh%half_kds, mesh%half_kde
         do j = mesh%full_jds, mesh%full_jde + merge(0, 1, mesh%has_north_pole())
           do i = mesh%full_ids, mesh%full_ide + 1

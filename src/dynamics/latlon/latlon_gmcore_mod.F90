@@ -262,6 +262,7 @@ contains
         end if
         if (.not. advection) call wind_c2a_operator(block%dstate(old)%u_lon, block%dstate(old)%v_lat, block%aux%u, block%aux%v)
         call calc_div(block, dstate)
+        ! FIXME: Should ref_ps calculated in latlon_ref_ps_mod?
         if (baroclinic .and. .not. restart) call block%static%ref_ps%copy(dstate%mgs, with_halo=.true.)
         end associate
       end do
@@ -299,7 +300,6 @@ contains
         call test_forcing_run(dt_dyn, old)
         if (baroclinic) then
           do iblk = 1, size(blocks)
-            call prepare_physics(blocks(iblk), old)
             call latlon_physics_run(blocks(iblk), blocks(iblk)%dstate(old), dt_phys)
             call latlon_physics_update_after_physics(blocks(iblk), blocks(iblk)%dstate(old), dt_phys)
           end do
@@ -585,17 +585,5 @@ contains
     end associate
 
   end subroutine space_operators
-
-  subroutine prepare_physics(block, itime)
-
-    type(latlon_block_type), intent(inout) :: block
-    integer, intent(in) :: itime
-
-    call calc_grad_mf(block, block%dstate(itime))
-    call calc_div    (block, block%dstate(itime))
-    call calc_omg    (block, block%dstate(itime))
-    call wind_c2a_operator(block%dstate(itime)%u_lon, block%dstate(itime)%v_lat, block%aux%u, block%aux%v)
-
-  end subroutine prepare_physics
 
 end module latlon_gmcore_mod

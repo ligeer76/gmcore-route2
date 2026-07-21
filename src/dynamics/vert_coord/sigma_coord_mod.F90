@@ -43,8 +43,7 @@ contains
 
     integer k, ierr
 
-    if (allocated(sigi)) deallocate(sigi)
-    if (allocated(sig )) deallocate(sig )
+    call sigma_coord_final()
 
     allocate(sigi(nlev+1)); sigi = 0
     allocate(sig (nlev  )); sig  = 0
@@ -81,8 +80,8 @@ contains
 
   subroutine sigma_coord_final()
 
-    deallocate(sigi)
-    deallocate(sig )
+    if (allocated(sigi)) deallocate(sigi)
+    if (allocated(sig )) deallocate(sig )
 
   end subroutine sigma_coord_final
 

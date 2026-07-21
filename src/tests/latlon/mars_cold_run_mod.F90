@@ -9,6 +9,7 @@ module mars_cold_run_mod
   use formula_mod
   use topo_reader_mod
   use latlon_topo_mod
+  use latlon_ref_mod
   use latlon_space_operators_mod
 
   implicit none
@@ -49,6 +50,7 @@ contains
       if (use_zs_grad_filter .or. use_zs_zonal_filter) then
         call latlon_topo_smooth(block)
       end if
+      call latlon_ref_calc_ps()
 
       u%d = 0
       v%d = 0

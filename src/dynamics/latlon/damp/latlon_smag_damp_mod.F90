@@ -168,46 +168,46 @@ contains
 
     ! --------------------------------------------------------------------------
     ! Potential temperature
-    call grad_operator(pt, dptdx, dptdy, with_halo=.true.)
-    do k = mesh%full_kds, mesh%full_kde
-      do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
-        ls2 = smag_damp_coef / (1.0_r8 / mesh%de_lon(j)**2 + 1.0_r8 / mesh%le_lon(j)**2)
-        do i = mesh%half_ids - 1, mesh%half_ide
-          S2 = 0.5_r8 * (smag_t%d(i,j,k)**2 + smag_t%d(i+1,j,k)**2 + smag_s%d(i,j-1,k)**2 + smag_s%d(i,j,k)**2)
-          dptdx%d(i,j,k) = ls2 * sqrt(S2) / Pr * dptdx%d(i,j,k)
-        end do
-      end do
-    end do
-    do k = mesh%full_kds, mesh%full_kde
-      do j = mesh%half_jds - merge(0, 1, mesh%has_south_pole()), mesh%half_jde
-        ls2 = smag_damp_coef / (1.0_r8 / mesh%de_lat(j)**2 + 1.0_r8 / mesh%le_lat(j)**2)
-        do i = mesh%full_ids, mesh%full_ide
-          S2 = 0.5_r8 * (smag_t%d(i,j,k)**2 + smag_t%d(i,j+1,k)**2 + smag_s%d(i-1,j,k)**2 + smag_s%d(i,j,k)**2)
-          dptdy%d(i,j,k) = ls2 * sqrt(S2) / Pr * dptdy%d(i,j,k)
-        end do
-      end do
-    end do
-    call div_operator(dptdx, dptdy, dptdt)
-    ! Add frictional heat.
-    do k = mesh%full_kds, mesh%full_kde
-      do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
-        ls2 = smag_damp_coef / (1.0_r8 / mesh%de_lon(j)**2 + 1.0_r8 / mesh%le_lon(j)**2)
-        do i = mesh%full_ids, mesh%full_ide
-          S2 = smag_t%d(i,j,k)**2 + 0.25_r8 * (smag_s%d(i-1,j  ,k)**2 + smag_s%d(i,j  ,k)**2 + &
-                                               smag_s%d(i-1,j-1,k)**2 + smag_s%d(i,j-1,k)**2)
-          dptdt%d(i,j,k) = dptdt%d(i,j,k) + ls2 * sqrt(S2) * S2 / cpd
-        end do
-      end do
-    end do
-    do k = mesh%full_kds, mesh%full_kde
-      do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
-        do i = mesh%full_ids, mesh%full_ide
-          pt%d(i,j,k) = pt%d(i,j,k) + dt * dptdt%d(i,j,k)
-        end do
-      end do
-    end do
-    call fill_halo(pt, async=.true.)
-    call calc_t(block, dstate)
+    ! call grad_operator(pt, dptdx, dptdy, with_halo=.true.)
+    ! do k = mesh%full_kds, mesh%full_kde
+    !   do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
+    !     ls2 = smag_damp_coef / (1.0_r8 / mesh%de_lon(j)**2 + 1.0_r8 / mesh%le_lon(j)**2)
+    !     do i = mesh%half_ids - 1, mesh%half_ide
+    !       S2 = 0.5_r8 * (smag_t%d(i,j,k)**2 + smag_t%d(i+1,j,k)**2 + smag_s%d(i,j-1,k)**2 + smag_s%d(i,j,k)**2)
+    !       dptdx%d(i,j,k) = ls2 * sqrt(S2) / Pr * dptdx%d(i,j,k)
+    !     end do
+    !   end do
+    ! end do
+    ! do k = mesh%full_kds, mesh%full_kde
+    !   do j = mesh%half_jds - merge(0, 1, mesh%has_south_pole()), mesh%half_jde
+    !     ls2 = smag_damp_coef / (1.0_r8 / mesh%de_lat(j)**2 + 1.0_r8 / mesh%le_lat(j)**2)
+    !     do i = mesh%full_ids, mesh%full_ide
+    !       S2 = 0.5_r8 * (smag_t%d(i,j,k)**2 + smag_t%d(i,j+1,k)**2 + smag_s%d(i-1,j,k)**2 + smag_s%d(i,j,k)**2)
+    !       dptdy%d(i,j,k) = ls2 * sqrt(S2) / Pr * dptdy%d(i,j,k)
+    !     end do
+    !   end do
+    ! end do
+    ! call div_operator(dptdx, dptdy, dptdt)
+    ! ! Add frictional heat.
+    ! do k = mesh%full_kds, mesh%full_kde
+    !   do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
+    !     ls2 = smag_damp_coef / (1.0_r8 / mesh%de_lon(j)**2 + 1.0_r8 / mesh%le_lon(j)**2)
+    !     do i = mesh%full_ids, mesh%full_ide
+    !       S2 = smag_t%d(i,j,k)**2 + 0.25_r8 * (smag_s%d(i-1,j  ,k)**2 + smag_s%d(i,j  ,k)**2 + &
+    !                                            smag_s%d(i-1,j-1,k)**2 + smag_s%d(i,j-1,k)**2)
+    !       dptdt%d(i,j,k) = dptdt%d(i,j,k) + ls2 * sqrt(S2) * S2 / cpd
+    !     end do
+    !   end do
+    ! end do
+    ! do k = mesh%full_kds, mesh%full_kde
+    !   do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
+    !     do i = mesh%full_ids, mesh%full_ide
+    !       pt%d(i,j,k) = pt%d(i,j,k) + dt * dptdt%d(i,j,k)
+    !     end do
+    !   end do
+    ! end do
+    ! call fill_halo(pt, async=.true.)
+    ! call calc_t(block, dstate)
     end associate
 
     call perf_stop('latlon_smag_damp_run')

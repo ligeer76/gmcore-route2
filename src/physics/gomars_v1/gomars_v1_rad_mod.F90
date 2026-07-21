@@ -37,8 +37,8 @@ module gomars_v1_rad_mod
   real(r8), parameter :: tlimiti = 5.0e-3_r8
   real(r8), parameter :: maxexp  = 35.0_r8
   real(r8), parameter :: taumax  = 35.0_r8
-  ! Rayleigh scattering reference pressure (hPa).
-  real(r8), parameter :: pray0   = 9.423e+4_r8
+  ! Rayleigh scattering reference pressure (Pa).
+  real(r8), parameter :: pray0   = 9.423e+6_r8
 
   real(r8), allocatable, dimension(:) :: wnoi
   real(r8), allocatable, dimension(:) :: dwni

@@ -94,7 +94,8 @@ contains
                qsfc       => state%qsfc      )   ! inout
     do i = 1, mesh%ncol
       ! TEST: Use constant column total mass as weight.
-      wgt = ps(i) - ptrop
+      ! wgt = ps(i) - ptrop
+      wgt = state%rhod(i,:)
       ! ------------------------------------------------------------------------
       h     = z    (i,:) - zs(i)
       h_lev = z_lev(i,:) - zs(i)

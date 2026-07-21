@@ -101,8 +101,8 @@ contains
       if (nonhydrostatic .and. .not. restart) then
         if (sum(blocks(iblk)%dstate(itime)%p%d) == 0) then
           ! Set pressure to hydrostatic pressure in the initial condition.
-          blocks(iblk)%dstate(itime)%p    %d = blocks(iblk)%dstate(itime)%ph    %d
-          blocks(iblk)%dstate(itime)%p_lev%d = blocks(iblk)%dstate(itime)%ph_lev%d
+          call blocks(iblk)%dstate(itime)%p    %copy(blocks(iblk)%dstate(itime)%ph    , with_halo=.true.)
+          call blocks(iblk)%dstate(itime)%p_lev%copy(blocks(iblk)%dstate(itime)%ph_lev, with_halo=.true.)
         end if
       end if
       if (baroclinic    ) call calc_t     (blocks(iblk), blocks(iblk)%dstate(itime))
@@ -130,7 +130,6 @@ contains
 
     select case (pass)
     case (all_pass)
-      if (baroclinic    ) call calc_t     (block, dstate)
       call calc_mf                        (block, dstate, dt)
       call calc_ke                        (block, dstate,     substep)
       call calc_pv                        (block, dstate,     substep)
@@ -138,7 +137,6 @@ contains
       if (hydrostatic   ) call calc_gz    (block, dstate)
       if (baroclinic    ) call calc_rhod  (block, dstate)
     case (forward_pass)
-      if (baroclinic    ) call calc_t     (block, dstate)
       call calc_mf                        (block, dstate, dt)
       call calc_ke                        (block, dstate,     substep)
       call calc_pv                        (block, dstate,     substep)

@@ -14,6 +14,7 @@ module latlon_physics_mod
   use time_mod
   use physics_mesh_mod
   use tracer_mod
+  use latlon_operators_mod
   use latlon_space_operators_mod
   use latlon_block_mod
   use latlon_parallel_mod, only: wait_halo, fill_halo
@@ -32,6 +33,7 @@ module latlon_physics_mod
 
   public latlon_physics_init_stage2
   public latlon_physics_init_stage3
+  public latlon_physics_prepare
   public latlon_physics_run
   public latlon_physics_add_tend_in_rk_substep
   public latlon_physics_update_after_dynamics
@@ -105,11 +107,25 @@ contains
 
   end subroutine latlon_physics_init_stage3
 
+  subroutine latlon_physics_prepare(block, dstate)
+
+    type(latlon_block_type), intent(inout) :: block
+    type(latlon_dstate_type), intent(inout) :: dstate
+
+    call calc_grad_mf(block, dstate)
+    call calc_div    (block, dstate)
+    call calc_omg    (block, dstate)
+    call wind_c2a_operator(dstate%u_lon, dstate%v_lat, block%aux%u, block%aux%v)
+
+  end subroutine latlon_physics_prepare
+
   subroutine latlon_physics_run(block, dstate, dt)
 
     type(latlon_block_type), intent(inout) :: block
-    type(latlon_dstate_type), intent(in) :: dstate
+    type(latlon_dstate_type), intent(inout) :: dstate
     real(r8), intent(in) :: dt
+
+    call latlon_physics_prepare(block, dstate)
 
     if (.not. time_is_alerted('phys')) return
 

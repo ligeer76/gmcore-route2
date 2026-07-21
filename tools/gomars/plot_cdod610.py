@@ -19,7 +19,8 @@ def plot(data_path, fig):
 	if args.my == -1:
 		args.my = f.MY[-1]
 
-	# print('[Notice]: Masking dataset ...')
+	if not args.loop:
+		print('[Notice]: Masking dataset ...')
 	valid_times = f.time[(f.MY == args.my)]
 	f = f.sel(time=valid_times)
 
@@ -50,7 +51,8 @@ def plot(data_path, fig):
 	dstflx_ddl = dstflx_ddl.mean('lon').transpose()
 	dstflx_wsl = dstflx_wsl.mean('lon').transpose()
 
-	# print('[Notice]: Plotting ...')
+	if not args.loop:
+		print('[Notice]: Plotting ...')
 	levels = np.array([
 		0.0,
 		0.075,
@@ -153,5 +155,6 @@ def plot(data_path, fig):
 if args.loop:
 	loop_plot(args.input, fig, plot)
 else:
+	plot(args.input, fig)
 	plt.tight_layout()
 	plt.savefig('cdod610.png', dpi=300)
