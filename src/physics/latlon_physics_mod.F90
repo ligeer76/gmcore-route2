@@ -315,6 +315,7 @@ contains
                dmg  => dstate%dmg         , & ! in
                q    => tracers(block%id)%q)   ! inout
     do m = 1, ntracers
+      if (.not. pdtend%updated_q(m)) cycle
       call wait_halo(q, m)
       do k = mesh%full_kds, mesh%full_kde
         do j = mesh%full_jds, mesh%full_jde
@@ -412,6 +413,8 @@ contains
     case (31, 32)
       call latlon_physics_update_mgs(block, block%pdtend, dstate, dt)
       call latlon_physics_update_q  (block, block%pdtend, dstate, dt)
+      block%pdtend%updated_mgs = .false.
+      block%pdtend%updated_q   = .false.
     end select
 
     call perf_stop('latlon_physics_update_after_physics')

@@ -770,7 +770,7 @@ contains
       name              ='dudt_phys_pass'//to_str(this%pass)                 , &
       long_name         ='Physics tendency of u'                             , &
       units             ='m s-2'                                             , &
-      loc               ='lon'                                               , &
+      loc               ='cell'                                              , &
       mesh              =mesh                                                , &
       halo              =halo                                                , &
       output            ='h1'                                                , &
@@ -780,7 +780,7 @@ contains
       name              ='dvdt_phys_pass'//to_str(this%pass)                 , &
       long_name         ='Physics tendency of v'                             , &
       units             ='m s-2'                                             , &
-      loc               ='lat'                                               , &
+      loc               ='cell'                                              , &
       mesh              =mesh                                                , &
       halo              =halo                                                , &
       output            ='h1'                                                , &
