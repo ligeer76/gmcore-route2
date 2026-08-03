@@ -31,6 +31,10 @@ module gomars_v1_namelist_mod
   logical  :: latent_heat      = .false.
 
   character(32) :: zin_file    = 'osu_zin_6x5_2011.nc'
+  character(32) :: alb_file    = 'mgs_albedo.nc'
+  character(32) :: npcflag_file= 'npcflag_osu_550.nc'
+  character(32) :: gnd_ice_file= 'gnd_ice_map.nc'
+  character(32) :: zavgtg_file = 'nasa_zavgtg.nc'
 
   ! Rayleigh damping relaxation time in days
   real(r8) :: trefr            = 0.5_r8
@@ -69,6 +73,10 @@ module gomars_v1_namelist_mod
     albfeed                  , &
     latent_heat              , &
     zin_file                 , &
+    alb_file                 , &
+    npcflag_file             , &
+    gnd_ice_file             , &
+    zavgtg_file              , &
     trefr                    , &
     use_ddl                  , &
     alpha_d                  , &

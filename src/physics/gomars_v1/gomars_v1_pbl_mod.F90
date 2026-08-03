@@ -55,7 +55,7 @@ contains
     real(r8) ml2, dudz, dvdz, dptdz, shr
     real(r8) km0, kh0, kmin
     real(r8) lnzz, dpt, wsp, rib, fm, fh
-    real(r8) wgt(nlev), rhos, alpha, qsat, coef
+    real(r8) rhos, rho_ratio, alpha, qsat, coef
     real(r8) kdf(nlev+1), rhs(nlev), bnd, var(nlev)
 
     associate (mesh       => state%mesh      , &
@@ -64,6 +64,7 @@ contains
                tg         => state%tg        , & ! in
                npcflag    => state%npcflag   , & ! in
                t          => state%t         , & ! inout
+               t_lev      => state%t_lev     , & ! in
                pt         => state%pt        , & ! inout
                pt_lev     => state%pt_lev    , & ! in
                p          => state%p         , & ! in
@@ -73,6 +74,8 @@ contains
                z_lev      => state%z_lev     , & ! in
                dz_lev     => state%dz_lev    , & ! in
                z0         => state%z0        , & ! in
+               rho        => state%rhod      , & ! in
+               rho_lev    => state%rhod_lev  , & ! in
                u          => state%u         , & ! inout
                v          => state%v         , & ! inout
                q          => state%q         , & ! inout
@@ -93,9 +96,7 @@ contains
                rhouch     => state%rhouch    , & ! out
                qsfc       => state%qsfc      )   ! inout
     do i = 1, mesh%ncol
-      ! TEST: Use constant column total mass as weight.
-      ! wgt = ps(i) - ptrop
-      wgt = state%rhod(i,:)
+      rho_ratio = rho_lev(i,nlev+1) / rho(i,nlev)
       ! ------------------------------------------------------------------------
       h     = z    (i,:) - zs(i)
       h_lev = z_lev(i,:) - zs(i)
@@ -161,7 +162,7 @@ contains
       tstar(i) = cdh(i) * dpt
       ! ------------------------------------------------------------------------
       ! Diagnose the surface stress and heat fluxes.
-      rhos      =  dry_air_density(tg(i), ps(i))
+      rhos      =  dry_air_density(t_lev(i,nlev+1), ps(i))
       taux  (i) =  rhos * ustar(i)**2 * u(i,nlev) / (wsp + 1.0e-16)
       tauy  (i) =  rhos * ustar(i)**2 * v(i,nlev) / (wsp + 1.0e-16)
       ht_pbl(i) = -rhos * cpd * ustar(i) * tstar(i)
@@ -172,56 +173,56 @@ contains
       ! FIXME: 难道不考虑地表可用水量？
       if (iMa_vap > 0) then
         qsat = water_vapor_saturation_mixing_ratio_mars(tg(i), ps(i))
-        coef = merge(0.0_r8, 0.0_r8, qsat > q(i,nlev,iMa_vap))
+        coef = merge(1.0_r8, 0.0_r8, qsat > q(i,nlev,iMa_vap))
       end if
       ! ------------------------------------------------------------------------
       ! Solve the implicit diffusion equations.
-      ! Momentum
+      ! Momentum (rho * du/dt = d/dz (rho_lev * km * du/dz))
       kdf       = km(i,:)
-      bnd       = dt / dz(i,nlev) * cdm(i) * ustar(i)
+      bnd       = dt * rho_ratio * cdm(i) * ustar(i) / dz(i,nlev)
       rhs       = 0
       ! - Zonal wind
-      var       = wgt * u(i,:)
-      call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      u(i,:)    = var / wgt
+      var       = u(i,:)
+      call pbl_solve(dt, dz(i,:), dz_lev(i,:), rho(i,:), rho_lev(i,:), kdf, bnd, rhs, var)
+      u(i,:)    = var
       ! - Meridional wind
-      var       = wgt * v(i,:)
-      call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      v(i,:)    = var / wgt
-      ! Potential temperature
+      var       = v(i,:)
+      call pbl_solve(dt, dz(i,:), dz_lev(i,:), rho(i,:), rho_lev(i,:), kdf, bnd, rhs, var)
+      v(i,:)    = var
+      ! Potential temperature (rho * dpt/dt = d/dz (rho_lev * kh * dpt/dz))
       kdf       = kh(i,:)
-      bnd       = dt / dz(i,nlev) * cdh(i) * ustar(i)
-      rhs       = wgt * qrad(i,:) * dt
-      var       = wgt * pt(i,:)
-      rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * wgt(nlev) * cdh(i) * ustar(i) * tg(i)
-      call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      pt(i,:)   = var / wgt
+      bnd       = dt * rho_ratio * cdh(i) * ustar(i) / dz(i,nlev)
+      rhs       = qrad(i,:) * dt
+      var       = pt(i,:)
+      rhs(nlev) = rhs(nlev) + dt * rho_ratio * cdh(i) * ustar(i) * tg(i) / dz(i,nlev)
+      call pbl_solve(dt, dz(i,:), dz_lev(i,:), rho(i,:), rho_lev(i,:), kdf, bnd, rhs, var)
+      pt(i,:)   = var
       ! Water vapor
       if (iMa_vap > 0) then
         kdf       = kh(i,:)
-        bnd       = dt / dz(i,nlev) * cdh(i) * ustar(i) * coef
+        bnd       = dt * rho_ratio * cdh(i) * ustar(i) * coef / dz(i,nlev)
         rhs       = 0
-        var       = wgt * q(i,:,iMa_vap)
-        rhs(nlev) = rhs(nlev) + dt / dz(i,nlev) * wgt(nlev) * cdh(i) * ustar(i) * qsat * coef
-        call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-        q(i,:,iMa_vap) = var / wgt
+        var       = q(i,:,iMa_vap)
+        rhs(nlev) = rhs(nlev) + dt * rho_ratio * cdh(i) * ustar(i) * qsat * coef / dz(i,nlev)
+        call pbl_solve(dt, dz(i,:), dz_lev(i,:), rho(i,:), rho_lev(i,:), kdf, bnd, rhs, var)
+        q(i,:,iMa_vap) = var
       end if
       ! Dust aerosol
       ! if (iMa_dst > 0) then
       !   kdf       = kh(i,:)
       !   bnd       = 0
       !   rhs       = 0
-      !   var       = wgt * q(i,:,iMa_dst)
-      !   call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      !   q(i,:,iMa_dst) = var / wgt
+      !   var       = q(i,:,iMa_dst)
+      !   call pbl_solve(dt, dz(i,:), dz_lev(i,:), rho(i,:), rho_lev(i,:), kdf, bnd, rhs, var)
+      !   q(i,:,iMa_dst) = var
       ! end if
       ! if (iNb_dst > 0) then
       !   kdf       = kh(i,:)
       !   bnd       = 0
       !   rhs       = 0
-      !   var       = wgt * q(i,:,iNb_dst)
-      !   call pbl_solve(dt, dz(i,:), dz_lev(i,:), kdf, bnd, rhs, var)
-      !   q(i,:,iNb_dst) = var / wgt
+      !   var       = q(i,:,iNb_dst)
+      !   call pbl_solve(dt, dz(i,:), dz_lev(i,:), rho(i,:), rho_lev(i,:), kdf, bnd, rhs, var)
+      !   q(i,:,iNb_dst) = var
       ! end if
       ! ------------------------------------------------------------------------
       ! Update water ice budget on the surface.
@@ -238,28 +239,34 @@ contains
 
   end subroutine gomars_v1_pbl_run
 
-  subroutine pbl_solve(dt, dz, dz_lev, kdf, bnd, rhs, var)
+  subroutine pbl_solve(dt, dz, dz_lev, rho, rho_lev, kdf, bnd, rhs, var)
 
     use math_mod
 
     real(r8), intent(in   ) :: dt
-    real(r8), intent(in   ) :: dz    (nlev  )
-    real(r8), intent(in   ) :: dz_lev(nlev+1)
-    real(r8), intent(in   ) :: kdf   (nlev+1)
-    real(r8), intent(in   ) :: bnd            ! Lower boundary condition for coefficient c
-    real(r8), intent(in   ) :: rhs   (nlev  ) ! Right hand side
-    real(r8), intent(inout) :: var   (nlev  )
+    real(r8), intent(in   ) :: dz     (nlev  )
+    real(r8), intent(in   ) :: dz_lev (nlev+1)
+    real(r8), intent(in   ) :: rho    (nlev  ) ! Density on full levels (kg m-3)
+    real(r8), intent(in   ) :: rho_lev(nlev+1) ! Density on half levels (kg m-3)
+    real(r8), intent(in   ) :: kdf    (nlev+1)
+    real(r8), intent(in   ) :: bnd ! Lower boundary condition (contains rho_sfc/rho ratio)
+    real(r8), intent(in   ) :: rhs    (nlev  )
+    real(r8), intent(inout) :: var    (nlev  )
 
     integer k
     real(r8) a(nlev), b(nlev), c(nlev), d(nlev)
 
-    ! Setup the tridiagonal matrix.
+    ! Setup the tridiagonal matrix for the conservative diffusion equation:
+    !   rho * d(var)/dt = d/dz (rho_lev * kdf * d(var)/dz)
+    ! Discrete form:
+    !   a(k) = -dt * rho_lev(k)   * kdf(k)   / (rho(k) * dz(k) * dz_lev(k  ))
+    !   c(k) = -dt * rho_lev(k+1) * kdf(k+1) / (rho(k) * dz(k) * dz_lev(k+1))
     a(1) = 0
     do k = 2, nlev
-      a(k) = -dt * kdf(k  ) / dz(k) / dz_lev(k  )
+      a(k) = -dt * rho_lev(k) * kdf(k) / (rho(k) * dz(k) * dz_lev(k))
     end do
     do k = 1, nlev - 1
-      c(k) = -dt * kdf(k+1) / dz(k) / dz_lev(k+1)
+      c(k) = -dt * rho_lev(k+1) * kdf(k+1) / (rho(k) * dz(k) * dz_lev(k+1))
     end do
     c(nlev) = 0
     do k = 1, nlev - 1

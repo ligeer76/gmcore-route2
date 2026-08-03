@@ -47,7 +47,7 @@ module namelist_mod
   character(256)  :: initial_file             = 'N/A'
   character(256)  :: restart_file             = 'N/A'
   character(256)  :: topo_file                = 'N/A'
-  character(30 )  :: topo_type                = 'etopo1' ! etopo1, gmted, mola32
+  character(30 )  :: topo_type                = 'N/A'    ! etopo1, gmted, gzs, mola32
   character(30 )  :: topo_regrid_type         = 'fill'   ! fill, bilin
   character(256)  :: bkg_file                 = 'N/A'
   character(30 )  :: bkg_type                 = 'era5'
@@ -374,13 +374,15 @@ contains
     read(10, nml=gmcore_control)
     close(10)
 
-    if (planet == 'mars') then
+    select case (planet)
+    case ('earth')
+      if (topo_type == 'N/A') topo_type = 'etopo1'
+    case ('mars')
       lon_hw = 4
       lat_hw = 4
       hybrid_coord_p0 = 701
-      topo_type = 'mola32'
-      div_damp_pole = min(div_damp_pole, 10.0_r8)
-    end if
+      if (topo_type == 'N/A') topo_type = 'mola32'
+    end select
 
     if (use_async_io .and. nproc_io < 1) then
       nproc_io = 1

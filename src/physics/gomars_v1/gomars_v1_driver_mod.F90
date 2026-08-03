@@ -155,8 +155,7 @@ contains
     if (allocated(objects)) then
       associate (mesh => objects(1)%mesh, state => objects(1)%state)
       ! Surface albedo
-      call fiona_open_dataset('alb', file_path=trim(data_root)//'/mgs_albedo.nc', mpi_comm=proc%comm)
-      ! call fiona_open_dataset('alb', file_path=trim(data_root)//'/osu_alb_6x5_2011.nc', mpi_comm=proc%comm)
+      call fiona_open_dataset('alb', file_path=trim(data_root)//'/'//trim(alb_file), mpi_comm=proc%comm)
       call fiona_set_dim('alb', 'lon', span=[0, 360], cyclic=.true.)
       call fiona_set_dim('alb', 'lat', span=[-90, 90])
       call fiona_start_input('alb')
@@ -186,7 +185,7 @@ contains
       deallocate(lon, lat, dat)
 
       ! Flag of northern polar cap of water ice
-      call fiona_open_dataset('npcflag', file_path=trim(data_root)//'/npcflag_osu_550.nc', mpi_comm=proc%comm)
+      call fiona_open_dataset('npcflag', file_path=trim(data_root)//'/'//trim(npcflag_file), mpi_comm=proc%comm)
       call fiona_set_dim('npcflag', 'lon', span=[0, 360], cyclic=.true.)
       call fiona_set_dim('npcflag', 'lat', span=[-90, 90])
       call fiona_start_input('npcflag')
@@ -202,7 +201,7 @@ contains
       deallocate(lon, lat, dat, col)
 
       ! Flag of GRS ground ice
-      call fiona_open_dataset('gnd_ice', file_path=trim(data_root)//'/gnd_ice_map.nc', mpi_comm=proc%comm)
+      call fiona_open_dataset('gnd_ice', file_path=trim(data_root)//'/'//trim(gnd_ice_file), mpi_comm=proc%comm)
       call fiona_set_dim('gnd_ice', 'lon', span=[0, 360], cyclic=.true.)
       call fiona_set_dim('gnd_ice', 'lat', span=[-90, 90])
       call fiona_start_input('gnd_ice')
@@ -222,7 +221,7 @@ contains
       deallocate(lon, lat, dat, col)
 
       ! Zonal averaged ground temperature for cold run
-      call fiona_open_dataset('zavgtg', file_path=trim(data_root)//'/nasa_zavgtg.nc', mpi_comm=proc%comm)
+      call fiona_open_dataset('zavgtg', file_path=trim(data_root)//'/'//trim(zavgtg_file), mpi_comm=proc%comm)
       call fiona_set_dim('zavgtg', 'lon', span=[0, 360], cyclic=.true.)
       call fiona_set_dim('zavgtg', 'lat', span=[-90, 90])
       call fiona_start_input('zavgtg')

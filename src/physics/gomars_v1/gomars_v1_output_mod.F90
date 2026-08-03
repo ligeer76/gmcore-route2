@@ -48,8 +48,9 @@ contains
     if (tag == 'h1') call fiona_add_var(tag, 'alsp'        , long_name='Surface albedo'                               , units=''          , dim_names=dims_2d  (1:2), dtype=dtype)
     if (tag == 'h0') call fiona_add_var(tag, 'als'         , long_name='Surface albedo'                               , units=''          , dim_names=dims_2d  (1:3), dtype=dtype)
     if (tag == 'h0') call fiona_add_var(tag, 'zin'         , long_name='Surface thermal inertia'                      , units=''          , dim_names=dims_2d  (1:2), dtype=dtype)
-    if (tag == 'h1') call fiona_add_var(tag, 'npcflag'     , long_name='Flag of northern polar cap of water ice'      , units=''          , dim_names=dims_2d  (1:2), dtype=dtype)
-    if (tag == 'h1') call fiona_add_var(tag, 'gnd_ice'     , long_name='Flag of GRS ground ice'                       , units=''          , dim_names=dims_2d  (1:2), dtype=dtype)
+    if (tag == 'h0') call fiona_add_var(tag, 'zavgtg'      , long_name='Zonal averaged surface temperature'           , units=''          , dim_names=dims_2d  (1:2), dtype=dtype)
+    if (tag == 'h0') call fiona_add_var(tag, 'npcflag'     , long_name='Flag of northern polar cap of water ice'      , units=''          , dim_names=dims_2d  (1:2), dtype=dtype)
+    if (tag == 'h0') call fiona_add_var(tag, 'gnd_ice'     , long_name='Flag of GRS ground ice'                       , units=''          , dim_names=dims_2d  (1:2), dtype=dtype)
     if (tag == 'h0') call fiona_add_var(tag, 'tg'          , long_name='Ground temperature'                           , units='K'         , dim_names=dims_2d  (1:3), dtype=dtype)
     if (tag == 'h0') call fiona_add_var(tag, 'tstrat'      , long_name='Stratospheric temperature'                    , units='K'         , dim_names=dims_2d  (1:3), dtype=dtype)
     if (tag == 'h0') call fiona_add_var(tag, 'solar_sfc_dn', long_name='Downward solar flux at the surface'           , units='W m-2'     , dim_names=dims_2d  (1:3), dtype=dtype)
@@ -132,6 +133,7 @@ contains
     if (tag == 'h1') call fiona_output(tag, 'alsp'        , reshape(state%alsp        , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
     if (tag == 'h0') call fiona_output(tag, 'als'         , reshape(state%als         , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
     if (tag == 'h0') call fiona_output(tag, 'zin'         , reshape(state%zin         , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
+    if (tag == 'h0') call fiona_output(tag, 'zavgtg'      , reshape(state%zavgtg      , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
 
     if (tag == 'h0') call fiona_output(tag, 'local_time'  , reshape(state%local_time  , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
     if (tag == 'h0') call fiona_output(tag, 'tm_co2'      , state%tm_co2)
@@ -145,13 +147,13 @@ contains
     else where
       tmp = 0
     end where
-    if (tag == 'h1') call fiona_output(tag, 'npcflag'     , reshape(tmp               , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
+    if (tag == 'h0') call fiona_output(tag, 'npcflag'     , reshape(tmp               , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
     where (state%grss .or. state%grsn)
       tmp = 1
     else where
       tmp = 0
     end where
-    if (tag == 'h1') call fiona_output(tag, 'gnd_ice'     , reshape(tmp               , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
+    if (tag == 'h0') call fiona_output(tag, 'gnd_ice'     , reshape(tmp               , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
     deallocate(tmp)
     if (tag == 'h0') call fiona_output(tag, 'tg'          , reshape(state%tg          , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
     if (tag == 'h0') call fiona_output(tag, 'tstrat'      , reshape(state%tstrat      , mesh%cell_count_2d), start=mesh%cell_start_2d, count=mesh%cell_count_2d)
