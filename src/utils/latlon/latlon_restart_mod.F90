@@ -34,6 +34,8 @@ module latlon_restart_mod
   use physics_mod
   use latlon_field_types_mod
   use latlon_parallel_mod
+  use vert_coord_mod, only: amai, bmai, hybrid_coord_set_deep_coefficients
+  use deep_atmosphere_metrics_mod, only: deep_r_ref_full, deep_r_ref_half
 
   implicit none
 
@@ -103,6 +105,7 @@ contains
     call fiona_add_att('r0', 'start_time', start_time%isoformat())
     call fiona_add_att('r0', 'time_step_size', dt_dyn)
     call fiona_add_att('r0', 'restart_interval', restart_interval)
+    call namelist_add_atts('r0')
     call fiona_add_dim('r0', 'time'     , add_var=.true.)
     call fiona_add_dim('r0', 'lon'      , size=global_mesh%full_nlon, add_var=.true., decomp=.true.)
     call fiona_add_dim('r0', 'lat'      , size=global_mesh%full_nlat, add_var=.true., decomp=.true.)
@@ -111,6 +114,16 @@ contains
     call fiona_add_dim('r0', 'ilat'     , size=global_mesh%half_nlat, add_var=.true., decomp=.true.)
     call fiona_add_dim('r0', 'ilev'     , size=global_mesh%half_nlev)
     call fiona_add_var('r0', 'time_step', long_name='', units='', dim_names=['time'], dtype='i4')
+    if (deep_atmosphere) then
+      call fiona_add_var('r0', 'route2_A_M', long_name='Route 2 hybrid A_M coefficient', &
+        units='Pa', dim_names=['ilev'], dtype='r8')
+      call fiona_add_var('r0', 'route2_B_M', long_name='Route 2 hybrid B_M coefficient', &
+        units='1', dim_names=['ilev'], dtype='r8')
+      call fiona_add_var('r0', 'route2_r_ref', long_name='Route 2 fixed horizontal reference radius', &
+        units='m', dim_names=['lev'], dtype='r8')
+      call fiona_add_var('r0', 'route2_r_ref_lev', long_name='Route 2 fixed horizontal reference radius', &
+        units='m', dim_names=['ilev'], dtype='r8')
+    end if
 
     call fiona_add_dim('r0', 'adv_batch', size=nbatches)
     call fiona_add_dim('r0', 'ntracers' , size=ntracers)
@@ -163,6 +176,12 @@ contains
     call fiona_output('r0', 'ilon', global_mesh%half_lon_deg(1:global_mesh%half_nlon), only_root=.true.)
     call fiona_output('r0', 'ilat', global_mesh%half_lat_deg(1:global_mesh%half_nlat), only_root=.true.)
     call fiona_output('r0', 'time_step', time_step)
+    if (deep_atmosphere) then
+      call fiona_output('r0', 'route2_A_M', amai)
+      call fiona_output('r0', 'route2_B_M', bmai)
+      call fiona_output('r0', 'route2_r_ref', deep_r_ref_full)
+      call fiona_output('r0', 'route2_r_ref_lev', deep_r_ref_half)
+    end if
 
     if (nbatches > 0) then
       do i = 1, nbatches
@@ -226,8 +245,10 @@ contains
     type(datetime_type) time
     integer iblk, i, j, n, flag
     real(r8) time_value, time1, time2, dt
+    real(r8), allocatable :: route2_a(:), route2_b(:)
     character(50) time_units
     character(30) start_time_str
+    character(30) route2_version
     character(strlen_scheme) scheme_h, scheme_v
     character(strlen_loc   ) loc
     character(strlen_name  ) name
@@ -251,6 +272,21 @@ contains
     call fiona_get_att('r0', 'time', 'units', time_units)
     call fiona_input('r0', 'time_step', time_step)
     call time_fast_forward(time_value, time_units, change_end_time=.false.)
+
+    if (deep_atmosphere) then
+      call fiona_get_att('r0', 'deep_coordinate_version', route2_version)
+      if (trim(route2_version) /= trim(deep_coordinate_version)) then
+        call log_error('Route 2 restart coordinate version mismatch: ' // trim(route2_version) // &
+          ' /= ' // trim(deep_coordinate_version), pid=proc%id_model)
+      end if
+      allocate(route2_a(nlev+1), route2_b(nlev+1))
+      call fiona_input('r0', 'route2_A_M', route2_a)
+      call fiona_input('r0', 'route2_B_M', route2_b)
+      call hybrid_coord_set_deep_coefficients(route2_a, route2_b)
+      call fiona_input('r0', 'route2_r_ref', deep_r_ref_full)
+      call fiona_input('r0', 'route2_r_ref_lev', deep_r_ref_half)
+      deallocate(route2_a, route2_b)
+    end if
 
     select case (split_string(time_units, ' ', 1))
     case ('days', 'sol')

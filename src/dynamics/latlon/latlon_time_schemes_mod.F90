@@ -180,6 +180,7 @@ contains
         call fill_halo(new_dstate%mgs)
         call calc_mg (block, new_dstate)
         call calc_dmg(block, new_dstate)
+        if (deep_atmosphere) call calc_deep_metrics(block, new_dstate)
         call calc_ph (block, new_dstate)
       end if
 

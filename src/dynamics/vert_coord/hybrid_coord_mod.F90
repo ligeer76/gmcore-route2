@@ -10,13 +10,15 @@
 module hybrid_coord_mod
 
   use flogger
-  use const_mod, only: r8
+  use const_mod, only: r8, rd
   use namelist_mod, p0 => hybrid_coord_p0
   use process_mod
   use vert_coord_levels_mod
   use hybrid_coord_test_mod
   use hybrid_coord_ecmwf_mod
   use mars_vert_coord_mod
+  use deep_atmosphere_metrics_mod, only: deep_radius_from_geopotential, deep_j_from_radius, &
+    deep_set_reference_geopotential
 
   implicit none
 
@@ -30,11 +32,19 @@ module hybrid_coord_mod
   public hybrid_coord_calc_dmgdt_lev
   public hybrid_coord_calc_ddmgdt
   public hyai, hybi, hyam, hybm
+  public amai, bmai, amam, bmam
+  public hybrid_coord_set_deep_coefficients
+  public hybrid_coord_set_deep_reference
 
   real(r8), allocatable, target, dimension(:) :: hyai
   real(r8), allocatable, target, dimension(:) :: hybi
   real(r8), allocatable, target, dimension(:) :: hyam
   real(r8), allocatable, target, dimension(:) :: hybm
+  ! Effective Route 2 coefficients in Pa form: Pi=A_M+B_M Pi_s.
+  real(r8), allocatable, target, dimension(:) :: amai
+  real(r8), allocatable, target, dimension(:) :: bmai
+  real(r8), allocatable, target, dimension(:) :: amam
+  real(r8), allocatable, target, dimension(:) :: bmam
 
   namelist /hybrid_coord/ &
     hyai, hybi, hyam, hybm
@@ -54,11 +64,19 @@ contains
     if (allocated(hybi)) deallocate(hybi)
     if (allocated(hyam)) deallocate(hyam)
     if (allocated(hybm)) deallocate(hybm)
+    if (allocated(amai)) deallocate(amai)
+    if (allocated(bmai)) deallocate(bmai)
+    if (allocated(amam)) deallocate(amam)
+    if (allocated(bmam)) deallocate(bmam)
 
     allocate(hyai(nlev+1)); hyai = 0
     allocate(hybi(nlev+1)); hybi = 0
     allocate(hyam(nlev  )); hyam = 0
     allocate(hybm(nlev  )); hybm = 0
+    allocate(amai(nlev+1)); amai = 0
+    allocate(bmai(nlev+1)); bmai = 0
+    allocate(amam(nlev  )); amam = 0
+    allocate(bmam(nlev  )); bmam = 0
 
     if (present(namelist_file)) then
       open(10, file=namelist_file, status='old')
@@ -129,6 +147,8 @@ contains
       half_lev(k) = hyai(k) + hybi(k)
     end do
 
+    if (deep_atmosphere) call build_deep_mass_coefficients()
+
   end subroutine hybrid_coord_init
 
   subroutine hybrid_coord_final()
@@ -137,6 +157,10 @@ contains
     if (allocated(hybi)) deallocate(hybi)
     if (allocated(hyam)) deallocate(hyam)
     if (allocated(hybm)) deallocate(hybm)
+    if (allocated(amai)) deallocate(amai)
+    if (allocated(bmai)) deallocate(bmai)
+    if (allocated(amam)) deallocate(amam)
+    if (allocated(bmam)) deallocate(bmam)
 
   end subroutine hybrid_coord_final
 
@@ -146,7 +170,11 @@ contains
     real(r8), intent(in) :: mgs
     real(r8), intent(in), optional :: ref_ps_perb
 
-    res = hyam(k) * (p0 - local_ptop) + hybm(k) * (mgs - local_ptop) + local_ptop
+    if (deep_atmosphere) then
+      res = amam(k) + bmam(k) * mgs
+    else
+      res = hyam(k) * (p0 - local_ptop) + hybm(k) * (mgs - local_ptop) + local_ptop
+    end if
 
   end function hybrid_coord_calc_mg
 
@@ -156,7 +184,11 @@ contains
     real(r8), intent(in) :: mgs
     real(r8), intent(in), optional :: ref_ps_perb
 
-    res = hyai(k) * (p0 - local_ptop) + hybi(k) * (mgs - local_ptop) + local_ptop
+    if (deep_atmosphere) then
+      res = amai(k) + bmai(k) * mgs
+    else
+      res = hyai(k) * (p0 - local_ptop) + hybi(k) * (mgs - local_ptop) + local_ptop
+    end if
 
   end function hybrid_coord_calc_mg_lev
 
@@ -165,7 +197,11 @@ contains
     integer, intent(in) :: k
     real(r8), intent(in) :: dmgsdt
 
-    res = hybm(k) * dmgsdt
+    if (deep_atmosphere) then
+      res = bmam(k) * dmgsdt
+    else
+      res = hybm(k) * dmgsdt
+    end if
 
   end function hybrid_coord_calc_dmgdt
 
@@ -174,7 +210,11 @@ contains
     integer, intent(in) :: k
     real(r8), intent(in) :: dmgsdt
 
-    res = hybi(k) * dmgsdt
+    if (deep_atmosphere) then
+      res = bmai(k) * dmgsdt
+    else
+      res = hybi(k) * dmgsdt
+    end if
 
   end function hybrid_coord_calc_dmgdt_lev
 
@@ -183,8 +223,102 @@ contains
     integer, intent(in) :: k
     real(r8), intent(in) :: dmgsdt
 
-    res = (hybi(k+1) - hybi(k)) * dmgsdt
+    if (deep_atmosphere) then
+      res = (bmai(k+1) - bmai(k)) * dmgsdt
+    else
+      res = (hybi(k+1) - hybi(k)) * dmgsdt
+    end if
 
   end function hybrid_coord_calc_ddmgdt
+
+  subroutine build_deep_mass_coefficients()
+
+    real(r8) :: af(nlev+1), bf(nlev+1)
+    real(r8) :: pi_ref(nlev+1), pi_mass_ref(nlev+1)
+    real(r8) :: phi_ref(nlev+1), jac_ref(nlev+1)
+    real(r8) :: phi_ref_full(nlev)
+    real(r8) :: ratio, pi_mass_surface
+    integer :: k
+
+    ! Preserve the shallow input coefficients as provenance.  The reference
+    ! ordinary pressure is constructed from their actual GMCORE formula.
+    do k = 1, nlev + 1
+      af(k) = hyai(k) * (p0 - local_ptop) + (1.0_r8 - hybi(k)) * local_ptop
+      bf(k) = hybi(k)
+      pi_ref(k) = af(k) + bf(k) * deep_reference_ps
+      ! Isothermal hydrostatic reference geopotential.  Phi, rather than
+      ! geometric height, is the invariant input to either gravity branch.
+      phi_ref(k) = rd * tiso * log(deep_reference_ps / pi_ref(k))
+      jac_ref(k) = deep_j_from_radius(deep_radius_from_geopotential(phi_ref(k)))
+    end do
+
+    pi_mass_ref(1) = pi_ref(1)
+    do k = 1, nlev
+      pi_mass_ref(k+1) = pi_mass_ref(k) + 0.5_r8 * (jac_ref(k) + jac_ref(k+1)) * &
+        (pi_ref(k+1) - pi_ref(k))
+    end do
+    pi_mass_surface = pi_mass_ref(nlev+1)
+
+    do k = 1, nlev + 1
+      ratio = pi_mass_ref(k) / pi_ref(k)
+      amai(k) = ratio * af(k)
+      bmai(k) = ratio * (deep_reference_ps / pi_mass_surface) * bf(k)
+    end do
+    do k = 1, nlev
+      amam(k) = 0.5_r8 * (amai(k) + amai(k+1))
+      bmam(k) = 0.5_r8 * (bmai(k) + bmai(k+1))
+      phi_ref_full(k) = 0.5_r8 * (phi_ref(k) + phi_ref(k+1))
+    end do
+    call deep_set_reference_geopotential(phi_ref_full, phi_ref)
+
+  end subroutine build_deep_mass_coefficients
+
+  subroutine hybrid_coord_set_deep_coefficients(a_in, b_in)
+    real(r8), intent(in) :: a_in(:), b_in(:)
+    integer :: k
+
+    if (size(a_in) /= nlev+1 .or. size(b_in) /= nlev+1) then
+      call log_error('Route 2 restart A_M/B_M size mismatch!', pid=proc%id_model)
+    end if
+    amai = a_in
+    bmai = b_in
+    do k = 1, nlev
+      amam(k) = 0.5_r8 * (amai(k) + amai(k+1))
+      bmam(k) = 0.5_r8 * (bmai(k) + bmai(k+1))
+    end do
+  end subroutine hybrid_coord_set_deep_coefficients
+
+  subroutine hybrid_coord_set_deep_reference(pi_ref, phi_ref)
+    real(r8), intent(in) :: pi_ref(:), phi_ref(:)
+
+    real(r8) :: af(nlev+1), bf(nlev+1), pi_mass_ref(nlev+1)
+    real(r8) :: jac_ref(nlev+1), phi_ref_full(nlev), ratio
+    integer :: k
+
+    if (size(pi_ref) /= nlev+1 .or. size(phi_ref) /= nlev+1) then
+      call log_error('Route 2 reference-column size mismatch!', pid=proc%id_model)
+    end if
+    do k = 1, nlev + 1
+      af(k) = hyai(k) * (p0 - local_ptop) + (1.0_r8 - hybi(k)) * local_ptop
+      bf(k) = hybi(k)
+      jac_ref(k) = deep_j_from_radius(deep_radius_from_geopotential(phi_ref(k)))
+    end do
+    pi_mass_ref(1) = pi_ref(1)
+    do k = 1, nlev
+      pi_mass_ref(k+1) = pi_mass_ref(k) + 0.5_r8 * (jac_ref(k) + jac_ref(k+1)) * &
+        (pi_ref(k+1) - pi_ref(k))
+    end do
+    do k = 1, nlev + 1
+      ratio = pi_mass_ref(k) / pi_ref(k)
+      amai(k) = ratio * af(k)
+      bmai(k) = ratio * (deep_reference_ps / pi_mass_ref(nlev+1)) * bf(k)
+    end do
+    do k = 1, nlev
+      amam(k) = 0.5_r8 * (amai(k) + amai(k+1))
+      bmam(k) = 0.5_r8 * (bmai(k) + bmai(k+1))
+      phi_ref_full(k) = 0.5_r8 * (phi_ref(k) + phi_ref(k+1))
+    end do
+    call deep_set_reference_geopotential(phi_ref_full, phi_ref)
+  end subroutine hybrid_coord_set_deep_reference
 
 end module hybrid_coord_mod

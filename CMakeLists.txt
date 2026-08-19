@@ -283,6 +283,7 @@ endif ()
 
 add_library(gmcore)
 target_sources(gmcore PRIVATE
+  src/dynamics/deep_atmosphere_metrics_mod.F90
   lib/quadpack.f90
   src/prepare/latlon/latlon_bkg_mod.F90
   src/prepare/latlon/latlon_topo_mod.F90

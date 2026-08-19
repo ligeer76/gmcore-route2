@@ -476,6 +476,11 @@ contains
                     te_pe = global_sum(proc%comm_model, te_pe)
                     tpe   = global_sum(proc%comm_model, tpe  )
     if (baroclinic) tpt   = global_sum(proc%comm_model, tpt  )
+    if (deep_atmosphere) then
+      ! Route 2 dry mass per reference-sphere area is DeltaPi_m/G.
+      tm = tm / g
+      if (idx_qv > 0) tqv = tqv / g
+    end if
     te = te_ke + te_ie + te_pe
 
     do iblk = 1, size(blocks)

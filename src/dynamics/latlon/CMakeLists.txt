@@ -31,6 +31,7 @@ target_sources(gmcore PRIVATE
   latlon_space_operators_mod.F90
   latlon_nh_mod.F90
   pgf/latlon_pgf_lin97_mod.F90
+  pgf/latlon_pgf_deep_mod.F90
   pgf/latlon_pgf_ptb_mod.F90
   pgf/latlon_pgf_mod.F90
   pgf/latlon_pgf_swm_mod.F90

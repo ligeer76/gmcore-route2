@@ -21,9 +21,15 @@ module latlon_initial_mod
   use tracer_mod
   use latlon_parallel_mod, only: fill_halo
   use latlon_operators_mod
+  use latlon_interp_mod, only: latlon_average
   use latlon_space_operators_mod
   use prepare_mod
   use process_mod, only: proc
+  use vert_coord_mod, only: hyai, hybi, amai, bmai, vert_coord_calc_mg_lev, &
+    hybrid_coord_set_deep_reference
+  use latlon_parallel_global_mod, only: global_sum
+  use deep_atmosphere_metrics_mod, only: deep_geopotential_from_height, &
+    deep_height_from_geopotential, deep_radius_from_geopotential, deep_j_from_radius
 
   implicit none
 
@@ -133,7 +139,11 @@ contains
         end if
         call fiona_output('i0', 'mgs', mgs%d(is:ie,js:je), start=start, count=count)
       end if
-      call fiona_output('i0', 'zs'      , gzs     %d(is:ie,js:je) / g, start=start, count=count)
+      if (deep_atmosphere) then
+        call fiona_output('i0', 'zs', deep_height_from_geopotential(gzs%d(is:ie,js:je)), start=start, count=count)
+      else
+        call fiona_output('i0', 'zs', gzs%d(is:ie,js:je) / g, start=start, count=count)
+      end if
       call fiona_output('i0', 'zs_std'  , zs_std  %d(is:ie,js:je)    , start=start, count=count)
       call fiona_output('i0', 'landmask', landmask%d(is:ie,js:je)    , start=start, count=count)
 
@@ -161,7 +171,12 @@ contains
       start = [is,js,ks]
       count = [mesh%half_nlon,mesh%full_nlat,mesh%half_nlev]
 
-      call fiona_output('i0', 'z', gz_lev%d(is:ie,js:je,ks:ke) / g, start=start, count=count)
+      if (deep_atmosphere) then
+        call fiona_output('i0', 'z', deep_height_from_geopotential(gz_lev%d(is:ie,js:je,ks:ke)), &
+          start=start, count=count)
+      else
+        call fiona_output('i0', 'z', gz_lev%d(is:ie,js:je,ks:ke) / g, start=start, count=count)
+      end if
       end associate
     end do
     call fiona_end_output('i0')
@@ -272,7 +287,12 @@ contains
       count = [mesh%full_nlon,mesh%full_nlat,mesh%full_nlev]
 
       if (fiona_has_var('i0', 'zs')) then
-        call fiona_input('i0', 'zs', gzs%d(is:ie,js:je), start=start, count=count); gzs%d = gzs%d * g
+        call fiona_input('i0', 'zs', gzs%d(is:ie,js:je), start=start, count=count)
+        if (deep_atmosphere) then
+          gzs%d = deep_geopotential_from_height(gzs%d)
+        else
+          gzs%d = gzs%d * g
+        end if
         call fill_halo(gzs)
         input_zs = .true.
       end if
@@ -315,7 +335,12 @@ contains
           input_v = .true.
         end if
       else
-        call fiona_input('i0', 'z' , gz%d(is:ie,js:je,ks:ke), start=start, count=count); gz%d = gz%d * g
+        call fiona_input('i0', 'z' , gz%d(is:ie,js:je,ks:ke), start=start, count=count)
+        if (deep_atmosphere) then
+          gz%d = deep_geopotential_from_height(gz%d)
+        else
+          gz%d = gz%d * g
+        end if
         call fill_halo(gz)
       end if
 
@@ -351,7 +376,12 @@ contains
 
       if (nonhydrostatic) then
         if (fiona_has_var('i0', 'gz_lev')) then
-          call fiona_input('i0', 'z', gz_lev%d(is:ie,js:je,ks:ke), start=start, count=count); gz_lev%d = gz_lev%d * g
+          call fiona_input('i0', 'z', gz_lev%d(is:ie,js:je,ks:ke), start=start, count=count)
+          if (deep_atmosphere) then
+            gz_lev%d = deep_geopotential_from_height(gz_lev%d)
+          else
+            gz_lev%d = gz_lev%d * g
+          end if
           call fill_halo(gz_lev)
           input_gz_lev = .true.
         end if
@@ -364,6 +394,7 @@ contains
         call fill_halo(v_lat)
       end if
       if (input_mgs) then
+        if (deep_atmosphere) call route2_convert_initial_state(block, dstate, input_gz_lev)
         call calc_mg (block, dstate)
         call calc_dmg(block, dstate)
       else
@@ -422,6 +453,10 @@ contains
         call fill_halo(q, idx_ni)
       end if
       call tracer_calc_qm(block)
+      if (deep_atmosphere) then
+        call latlon_average(gz_lev, gz)
+        call calc_deep_metrics(block, dstate)
+      end if
       call calc_ph(block, dstate)
       ! Calculate modified potential temperature.
       if (input_t .and. .not. input_pt) then
@@ -436,11 +471,17 @@ contains
       end if
       end associate
     end do
+    if (deep_atmosphere) call route2_finalize_reference_and_remap()
     call fiona_end_input('i0')
 
     ! Prepare topography if not read.
     if (.not. input_zs) then
       call prepare_topo()
+      if (deep_atmosphere) then
+        do iblk = 1, size(blocks)
+          blocks(iblk)%static%gzs%d = deep_geopotential_from_height(blocks(iblk)%static%gzs%d / g)
+        end do
+      end if
     end if
 
     if (proc%is_root()) then
@@ -449,5 +490,220 @@ contains
     end if
 
   end subroutine initial_read
+
+  subroutine route2_convert_initial_state(block, dstate, have_phi)
+
+    type(latlon_block_type), intent(inout) :: block
+    type(latlon_dstate_type), intent(inout) :: dstate
+    logical, intent(in) :: have_phi
+
+    real(r8) :: pi_s, overlap, acc
+    real(r8) :: pi_lev(nlev+1), pi_mass_target(nlev+1), pi_mass_model(nlev+1)
+    real(r8) :: phi_src(nlev+1), phi_dst(nlev+1), jac_lev(nlev+1)
+    real(r8) :: pt_src(nlev), q_src(nlev,max(1,ntracers))
+    integer :: i, j, k, l, m
+
+    associate (mesh   => block%mesh  , &
+               mgs    => dstate%mgs  , &
+               gz_lev => dstate%gz_lev, &
+               pt     => dstate%pt   , &
+               q      => tracers(block%id)%q)
+    do j = mesh%full_jds, mesh%full_jde
+      do i = mesh%full_ids, mesh%full_ide
+        pi_s = mgs%d(i,j)
+        do k = 1, nlev + 1
+          pi_lev(k) = hyai(k) * p0 + hybi(k) * pi_s
+          if (have_phi) then
+            phi_src(k) = gz_lev%d(i,j,k)
+          else
+            phi_src(k) = rd * tiso * log(pi_s / pi_lev(k))
+          end if
+          jac_lev(k) = deep_j_from_radius(deep_radius_from_geopotential(phi_src(k)))
+        end do
+        pi_mass_target(1) = pi_lev(1)
+        do k = 1, nlev
+          pi_mass_target(k+1) = pi_mass_target(k) + 0.5_r8 * (jac_lev(k) + jac_lev(k+1)) * &
+            (pi_lev(k+1) - pi_lev(k))
+        end do
+
+        ! Pi_m,s is the converted column integral.  The global A_M/B_M then
+        ! defines the actual model interfaces used from the first time step.
+        mgs%d(i,j) = pi_mass_target(nlev+1)
+        do k = 1, nlev + 1
+          pi_mass_model(k) = vert_coord_calc_mg_lev(k, mgs%d(i,j), block%static%ref_ps_perb%d(i,j))
+        end do
+
+        pt_src = pt%d(i,j,1:nlev)
+        if (ntracers > 0) q_src(:,1:ntracers) = q%d(i,j,1:nlev,1:ntracers)
+        phi_dst = phi_src
+        do k = 1, nlev + 1
+          gz_lev%d(i,j,k) = monotone_interp(pi_mass_model(k), pi_mass_target, phi_dst)
+        end do
+
+        ! Layer-overlap remap conserves DeltaPi*theta_m and DeltaPi*q.
+        do k = 1, nlev
+          acc = 0.0_r8
+          do l = 1, nlev
+            overlap = max(0.0_r8, min(pi_mass_model(k+1), pi_mass_target(l+1)) - &
+              max(pi_mass_model(k), pi_mass_target(l)))
+            acc = acc + overlap * pt_src(l)
+          end do
+          pt%d(i,j,k) = acc / (pi_mass_model(k+1) - pi_mass_model(k))
+          do m = 1, ntracers
+            acc = 0.0_r8
+            do l = 1, nlev
+              overlap = max(0.0_r8, min(pi_mass_model(k+1), pi_mass_target(l+1)) - &
+                max(pi_mass_model(k), pi_mass_target(l)))
+              acc = acc + overlap * q_src(l,m)
+            end do
+            q%d(i,j,k,m) = acc / (pi_mass_model(k+1) - pi_mass_model(k))
+          end do
+        end do
+      end do
+    end do
+    call fill_halo(mgs)
+    call fill_halo(gz_lev)
+    call fill_halo(pt)
+    do m = 1, ntracers
+      call fill_halo(q, m)
+    end do
+    end associate
+
+  end subroutine route2_convert_initial_state
+
+  subroutine route2_finalize_reference_and_remap()
+
+    real(r8) :: pi_ref(nlev+1), phi_ref(nlev+1), old_a(nlev+1), old_b(nlev+1)
+    real(r8) :: pi_old(nlev+1), pi_new(nlev+1), phi_src(nlev+1), phi_dst(nlev+1)
+    real(r8) :: pt_src(nlev), q_src(nlev,max(1,ntracers)), vel_src(nlev)
+    real(r8) :: weight, weight_global, overlap, acc, mgs_edge
+    integer :: iblk, i, j, k, l, m
+
+    phi_ref = 0.0_r8
+    weight = 0.0_r8
+    do k = 1, nlev + 1
+      pi_ref(k) = hyai(k) * p0 + hybi(k) * deep_reference_ps
+    end do
+    do iblk = 1, size(blocks)
+      associate (mesh => blocks(iblk)%mesh, dstate => blocks(iblk)%dstate(1))
+      do j = mesh%full_jds, mesh%full_jde
+        do i = mesh%full_ids, mesh%full_ide
+          do k = 1, nlev + 1
+            phi_ref(k) = phi_ref(k) + mesh%area_cell(j) * monotone_interp(pi_ref(k), &
+              dstate%ph_dry_lev%d(i,j,1:nlev+1), dstate%gz_lev%d(i,j,1:nlev+1))
+          end do
+          weight = weight + mesh%area_cell(j)
+        end do
+      end do
+      end associate
+    end do
+    weight_global = global_sum(proc%comm_model, weight)
+    do k = 1, nlev + 1
+      phi_ref(k) = global_sum(proc%comm_model, phi_ref(k)) / weight_global
+    end do
+
+    old_a = amai
+    old_b = bmai
+    call hybrid_coord_set_deep_reference(pi_ref, phi_ref)
+
+    do iblk = 1, size(blocks)
+      associate (block => blocks(iblk), mesh => blocks(iblk)%mesh, &
+                 dstate => blocks(iblk)%dstate(1), q => tracers(iblk)%q)
+      do j = mesh%full_jds, mesh%full_jde
+        do i = mesh%full_ids, mesh%full_ide
+          pi_old = old_a + old_b * dstate%mgs%d(i,j)
+          pi_new = amai + bmai * dstate%mgs%d(i,j)
+          phi_src = dstate%gz_lev%d(i,j,1:nlev+1)
+          phi_dst = phi_src
+          pt_src = dstate%pt%d(i,j,1:nlev)
+          if (ntracers > 0) q_src(:,1:ntracers) = q%d(i,j,1:nlev,1:ntracers)
+          do k = 1, nlev + 1
+            dstate%gz_lev%d(i,j,k) = monotone_interp(pi_new(k), pi_old, phi_dst)
+          end do
+          do k = 1, nlev
+            acc = 0.0_r8
+            do l = 1, nlev
+              overlap = max(0.0_r8, min(pi_new(k+1),pi_old(l+1))-max(pi_new(k),pi_old(l)))
+              acc = acc + overlap * pt_src(l)
+            end do
+            dstate%pt%d(i,j,k) = acc / (pi_new(k+1)-pi_new(k))
+            do m = 1, ntracers
+              acc = 0.0_r8
+              do l = 1, nlev
+                overlap = max(0.0_r8, min(pi_new(k+1),pi_old(l+1))-max(pi_new(k),pi_old(l)))
+                acc = acc + overlap * q_src(l,m)
+              end do
+              q%d(i,j,k,m) = acc / (pi_new(k+1)-pi_new(k))
+            end do
+          end do
+        end do
+      end do
+
+      ! Winds use a monotone full-level mapping on their native C-grid edges.
+      do j = mesh%full_jds, mesh%full_jde
+        do i = mesh%half_ids, mesh%half_ide
+          mgs_edge = 0.5_r8 * (dstate%mgs%d(i,j) + dstate%mgs%d(i+1,j))
+          pi_old = old_a + old_b * mgs_edge
+          pi_new = amai + bmai * mgs_edge
+          vel_src = dstate%u_lon%d(i,j,1:nlev)
+          do k = 1, nlev
+            dstate%u_lon%d(i,j,k) = monotone_interp(0.5_r8*(pi_new(k)+pi_new(k+1)), &
+              0.5_r8*(pi_old(1:nlev)+pi_old(2:nlev+1)), vel_src)
+          end do
+        end do
+      end do
+      do j = mesh%half_jds, mesh%half_jde
+        do i = mesh%full_ids, mesh%full_ide
+          mgs_edge = 0.5_r8 * (dstate%mgs%d(i,j) + dstate%mgs%d(i,j+1))
+          pi_old = old_a + old_b * mgs_edge
+          pi_new = amai + bmai * mgs_edge
+          vel_src = dstate%v_lat%d(i,j,1:nlev)
+          do k = 1, nlev
+            dstate%v_lat%d(i,j,k) = monotone_interp(0.5_r8*(pi_new(k)+pi_new(k+1)), &
+              0.5_r8*(pi_old(1:nlev)+pi_old(2:nlev+1)), vel_src)
+          end do
+        end do
+      end do
+      call fill_halo(dstate%mgs)
+      call fill_halo(dstate%gz_lev)
+      call fill_halo(dstate%pt)
+      call fill_halo(dstate%u_lon)
+      call fill_halo(dstate%v_lat)
+      do m = 1, ntracers
+        call fill_halo(q, m)
+      end do
+      call calc_mg(block, dstate)
+      call calc_dmg(block, dstate)
+      call latlon_average(dstate%gz_lev, dstate%gz)
+      call calc_deep_metrics(block, dstate)
+      call tracer_calc_qm(block)
+      call calc_ph(block, dstate)
+      end associate
+    end do
+
+  end subroutine route2_finalize_reference_and_remap
+
+  pure real(r8) function monotone_interp(x, xa, ya) result(y)
+
+    real(r8), intent(in) :: x
+    real(r8), intent(in) :: xa(:), ya(:)
+    integer :: k
+
+    if (x <= xa(1)) then
+      y = ya(1)
+      return
+    else if (x >= xa(size(xa))) then
+      y = ya(size(ya))
+      return
+    end if
+    do k = 1, size(xa) - 1
+      if (x >= xa(k) .and. x <= xa(k+1)) then
+        y = ya(k) + (ya(k+1) - ya(k)) * (x - xa(k)) / (xa(k+1) - xa(k))
+        return
+      end if
+    end do
+    y = ya(size(ya))
+
+  end function monotone_interp
 
 end module latlon_initial_mod

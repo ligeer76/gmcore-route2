@@ -14,6 +14,8 @@ module latlon_pgf_mod
   use latlon_pgf_swm_mod
   use latlon_pgf_lin97_mod
   use latlon_pgf_ptb_mod
+  use latlon_pgf_deep_mod
+  use namelist_mod, only: deep_atmosphere
 
   implicit none
 
@@ -39,7 +41,9 @@ contains
 
   subroutine latlon_pgf_init()
 
-    if (baroclinic) then
+    if (deep_atmosphere) then
+      latlon_pgf_run => latlon_pgf_deep_run
+    else if (baroclinic) then
       select case (pgf_scheme)
       case ('lin97')
         latlon_pgf_run => latlon_pgf_lin97_run

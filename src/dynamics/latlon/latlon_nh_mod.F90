@@ -36,6 +36,7 @@ module latlon_nh_mod
   use tracer_mod
   use latlon_space_operators_mod
   use filter_mod
+  use deep_atmosphere_metrics_mod
 
   implicit none
 
@@ -163,7 +164,7 @@ contains
 
   subroutine apply_bc_w_lev(block, dstate)
 
-    type(latlon_block_type), intent(in) :: block
+    type(latlon_block_type), intent(inout) :: block
     type(latlon_dstate_type), intent(inout) :: dstate
 
     integer i, j, k
@@ -174,7 +175,11 @@ contains
     k = mesh%half_kde
     do j = mesh%full_jds, mesh%full_jde
       do i = mesh%full_ids, mesh%full_ide
-        w_lev%d(i,j,k) = -adv_gz_lev%d(i,j,k) / g
+        if (deep_atmosphere) then
+          w_lev%d(i,j,k) = -adv_gz_lev%d(i,j,k) / block%aux%grav_lev%d(i,j,k)
+        else
+          w_lev%d(i,j,k) = -adv_gz_lev%d(i,j,k) / g
+        end if
       end do
     end do
     end associate
@@ -197,6 +202,11 @@ contains
     real(r8) c  (block%mesh%half_kds  :block%mesh%half_kde  )
     real(r8) d  (block%mesh%half_kds  :block%mesh%half_kde  )
     integer i, j, k
+
+    if (deep_atmosphere) then
+      call implicit_w_solver_deep(block, old_dstate, star_dstate, new_dstate, dt)
+      return
+    end if
 
     call apply_bc_w_lev(block, new_dstate)
 
@@ -308,6 +318,121 @@ contains
 
   end subroutine implicit_w_solver
 
+  subroutine implicit_w_solver_deep(block, old_dstate, star_dstate, new_dstate, dt)
+
+    type(latlon_block_type), intent(inout) :: block
+    type(latlon_dstate_type), intent(in) :: old_dstate
+    type(latlon_dstate_type), intent(in) :: star_dstate
+    type(latlon_dstate_type), intent(inout) :: new_dstate
+    real(r8), intent(in) :: dt
+
+    real(r8) :: phi_dag(block%mesh%half_kds:block%mesh%half_kde)
+    real(r8) :: chi_dag(block%mesh%half_kds:block%mesh%half_kde)
+    real(r8) :: grav_dag(block%mesh%half_kds:block%mesh%half_kde)
+    real(r8) :: cap_c_dag(block%mesh%half_kds:block%mesh%half_kde)
+    real(r8) :: r_dag(block%mesh%half_kds:block%mesh%half_kde)
+    real(r8) :: jac_dummy(block%mesh%half_kds:block%mesh%half_kde)
+    real(r8) :: chi_old(block%mesh%half_kds:block%mesh%half_kde)
+    real(r8) :: dchi_old(block%mesh%full_kds:block%mesh%full_kde)
+    real(r8) :: dchi_dag(block%mesh%full_kds:block%mesh%full_kde)
+    real(r8) :: p_dag(block%mesh%full_kds:block%mesh%full_kde)
+    real(r8) :: hcoef(block%mesh%full_kds:block%mesh%full_kde)
+    real(r8) :: w_dag(block%mesh%half_kds+1:block%mesh%half_kde-1)
+    real(r8) :: aa(block%mesh%half_kds+1:block%mesh%half_kde-1)
+    real(r8) :: bb(block%mesh%half_kds+1:block%mesh%half_kde-1)
+    real(r8) :: cc(block%mesh%half_kds+1:block%mesh%half_kde-1)
+    real(r8) :: dd(block%mesh%half_kds+1:block%mesh%half_kde-1)
+    real(r8) :: beta, cap_l, grav_l, ll, ss, u_l, v_l, tw
+    integer :: i, j, k, kt, kb
+
+    beta = implicit_w_wgt
+    kt = block%mesh%half_kds
+    kb = block%mesh%half_kde
+    call apply_bc_w_lev(block, new_dstate)
+    new_dstate%w_lev%d(:,:,kt) = 0.0_r8
+
+    associate (mesh       => block%mesh              , &
+               adv_phi    => block%aux%adv_gz_lev    , &
+               adv_w      => block%aux%adv_w_lev     , &
+               old_p      => old_dstate%p            , &
+               old_w      => old_dstate%w_lev        , &
+               star_w     => star_dstate%w_lev       , &
+               new_w      => new_dstate%w_lev        , &
+               old_phi    => old_dstate%gz_lev       , &
+               new_phi    => new_dstate%gz_lev       , &
+               old_dpi    => old_dstate%dmg          , &
+               new_dpi    => new_dstate%dmg          , &
+               new_dpi_lev=> new_dstate%dmg_lev      , &
+               old_pt     => old_dstate%pt           , &
+               new_pt     => new_dstate%pt           , &
+               u_lev      => block%aux%u_lev_lon     , &
+               v_lev      => block%aux%v_lev_lat     , &
+               qm_lev     => tracers(block%id)%qm_lev)
+    do j = mesh%full_jds, mesh%full_jde
+      do i = mesh%full_ids, mesh%full_ide
+        do k = kt, kb
+          call deep_metrics_from_geopotential(old_phi%d(i,j,k), r_dag(k), chi_old(k), &
+            grav_l, cap_l, jac_dummy(k))
+          phi_dag(k) = old_phi%d(i,j,k) + dt * adv_phi%d(i,j,k) + &
+            (1.0_r8 - beta) * dt * grav_l * star_w%d(i,j,k)
+          call deep_metrics_from_geopotential(phi_dag(k), r_dag(k), chi_dag(k), &
+            grav_dag(k), cap_c_dag(k), jac_dummy(k))
+        end do
+        do k = mesh%full_kds, mesh%full_kde
+          dchi_old(k) = chi_old(k) - chi_old(k+1)
+          dchi_dag(k) = chi_dag(k) - chi_dag(k+1)
+          p_dag(k) = old_p%d(i,j,k) + cpd_o_cvd * old_p%d(i,j,k) * ( &
+            new_dpi%d(i,j,k) * new_pt%d(i,j,k) / (old_dpi%d(i,j,k) * old_pt%d(i,j,k)) - &
+            dchi_dag(k) / dchi_old(k))
+          hcoef(k) = cpd_o_cvd * old_p%d(i,j,k) * beta * dt / dchi_old(k)
+        end do
+
+        do k = kt + 1, kb - 1
+          u_l = 0.5_r8 * (u_lev%d(i-1,j,k) + u_lev%d(i,j,k))
+          v_l = 0.5_r8 * (v_lev%d(i,j-1,k) + v_lev%d(i,j,k))
+          tw = (u_l*u_l + v_l*v_l) / r_dag(k) + 2.0_r8 * omega * u_l * cos(mesh%full_lat(j))
+          ll = 1.0_r8 / (1.0_r8 + qm_lev%d(i,j,k))
+          w_dag(k) = old_w%d(i,j,k) + dt * adv_w%d(i,j,k) + dt * (tw - grav_dag(k)) + &
+            (1.0_r8 - beta) * dt * ll * cap_c_dag(k) * &
+            (p_dag(k) - p_dag(k-1)) / new_dpi_lev%d(i,j,k)
+
+          ss = beta * dt * ll * cap_c_dag(k) / new_dpi_lev%d(i,j,k)
+          aa(k) = -ss * hcoef(k-1) * cap_c_dag(k-1)
+          bb(k) = 1.0_r8 + ss * cap_c_dag(k) * (hcoef(k-1) + hcoef(k))
+          cc(k) = -ss * hcoef(k) * cap_c_dag(k+1)
+          dd(k) = w_dag(k) + ss * (p_dag(k) - p_dag(k-1))
+          if (aa(k) > 0.0_r8 .or. cc(k) > 0.0_r8 .or. bb(k) <= 0.0_r8 .or. &
+              bb(k) < abs(aa(k)) + abs(cc(k))) then
+            write(*,*) 'Route2 matrix failure:', i, j, k, new_dpi_lev%d(i,j,k), &
+              dchi_old(k-1), dchi_old(k), cap_c_dag(k), ll, old_p%d(i,j,k)
+            call log_error('Route 2 vertical matrix lost its M-matrix/diagonal-dominance property.', &
+              __FILE__, __LINE__, pid=proc%id_model)
+          end if
+        end do
+        dd(kt+1) = dd(kt+1) - aa(kt+1) * new_w%d(i,j,kt)
+        aa(kt+1) = 0.0_r8
+        dd(kb-1) = dd(kb-1) - cc(kb-1) * new_w%d(i,j,kb)
+        cc(kb-1) = 0.0_r8
+        call tridiag_thomas(aa, bb, cc, dd, new_w%d(i,j,kt+1:kb-1))
+
+        if (use_rayleigh_damp_w) then
+          call rayleigh_damp_w(dt, phi_dag, new_w%d(i,j,kt:kb))
+        end if
+        do k = kt, kb - 1
+          new_phi%d(i,j,k) = phi_dag(k) + beta * dt * grav_dag(k) * new_w%d(i,j,k)
+        end do
+        ! The lower material boundary is the fixed physical surface.
+        new_phi%d(i,j,kb) = old_phi%d(i,j,kb)
+      end do
+    end do
+    end associate
+
+    call fill_halo(new_dstate%w_lev)
+    call fill_halo(new_dstate%gz_lev)
+    call calc_deep_metrics(block, new_dstate)
+
+  end subroutine implicit_w_solver_deep
+
   subroutine rayleigh_damp_w(dt, gz, w)
 
     real(r8), intent(in   ) :: dt
@@ -317,9 +442,19 @@ contains
     real(r8) gzd, c
     integer k
 
-    gzd = rayleigh_damp_top * g
+    if (deep_atmosphere) then
+      gzd = rayleigh_damp_top
+    else
+      gzd = rayleigh_damp_top * g
+    end if
     do k = 2, size(w) - 1
-      if (gz(k) > gz(1) - gzd) then
+      if (deep_atmosphere) then
+        if (deep_radius_from_geopotential(gz(k)) - radius <= &
+            deep_radius_from_geopotential(gz(1)) - radius - gzd) return
+        c = rayleigh_damp_w_coef * sin(pi05 * (1.0_r8 - &
+          (deep_radius_from_geopotential(gz(1)) - deep_radius_from_geopotential(gz(k))) / gzd))**2
+        w(k) = w(k) / (1 + c * dt)
+      else if (gz(k) > gz(1) - gzd) then
         c = rayleigh_damp_w_coef * sin(pi05 * (1 - (gz(1) - gz(k)) / gzd))**2
         w(k) = w(k) / (1 + c * dt)
       else
@@ -331,12 +466,17 @@ contains
 
   subroutine calc_p(block, old_dstate, new_dstate, dt)
 
-    type(latlon_block_type), intent(in) :: block
+    type(latlon_block_type), intent(inout) :: block
     type(latlon_dstate_type), intent(in) :: old_dstate
     type(latlon_dstate_type), intent(inout) :: new_dstate
     real(r8), intent(in) :: dt
 
     integer i, j, k
+
+    if (deep_atmosphere) then
+      call calc_p_deep(block, old_dstate, new_dstate, dt)
+      return
+    end if
 
     call perf_start('calc_p')
 
@@ -388,5 +528,80 @@ contains
     call perf_stop('calc_p')
 
   end subroutine calc_p
+
+  subroutine calc_p_deep(block, old_dstate, new_dstate, dt)
+
+    type(latlon_block_type), intent(inout) :: block
+    type(latlon_dstate_type), intent(in) :: old_dstate
+    type(latlon_dstate_type), intent(inout) :: new_dstate
+    real(r8), intent(in) :: dt
+
+    real(r8) :: residual(block%mesh%half_kds:block%mesh%half_kde)
+    real(r8) :: u_l, v_l, tw, ll
+    integer :: i, j, k, kt, kb
+
+    call perf_start('calc_p_deep')
+    kt = block%mesh%half_kds
+    kb = block%mesh%half_kde
+
+    associate (mesh      => block%mesh              , &
+               old_p     => old_dstate%p            , &
+               new_p     => new_dstate%p            , &
+               new_p_lev => new_dstate%p_lev        , &
+               old_pt    => old_dstate%pt           , &
+               new_pt    => new_dstate%pt           , &
+               old_dpi   => old_dstate%dmg          , &
+               new_dpi   => new_dstate%dmg          , &
+               old_w     => old_dstate%w_lev        , &
+               new_w     => new_dstate%w_lev        , &
+               adv_w     => block%aux%adv_w_lev     , &
+               dchi_new  => block%aux%dchi          , &
+               r_lev     => block%aux%r_lev         , &
+               grav_lev  => block%aux%grav_lev      , &
+               cap_c_lev => block%aux%cap_c_lev     , &
+               p_residual=> block%aux%p_solver_residual, &
+               u_lev     => block%aux%u_lev_lon     , &
+               v_lev     => block%aux%v_lev_lat     , &
+               qm_lev    => tracers(block%id)%qm_lev)
+    do j = mesh%full_jds, mesh%full_jde
+      do i = mesh%full_ids, mesh%full_ide
+        do k = mesh%full_kds, mesh%full_kde
+          new_p%d(i,j,k) = old_p%d(i,j,k) + cpd_o_cvd * old_p%d(i,j,k) * ( &
+            new_dpi%d(i,j,k) * new_pt%d(i,j,k) / (old_dpi%d(i,j,k) * old_pt%d(i,j,k)) - &
+            dchi_new%d(i,j,k) / (deep_chi_from_radius(deep_radius_from_geopotential( &
+              old_dstate%gz_lev%d(i,j,k))) - deep_chi_from_radius(deep_radius_from_geopotential( &
+              old_dstate%gz_lev%d(i,j,k+1)))))
+        end do
+
+        do k = kt + 1, kb - 1
+          u_l = 0.5_r8 * (u_lev%d(i-1,j,k) + u_lev%d(i,j,k))
+          v_l = 0.5_r8 * (v_lev%d(i,j-1,k) + v_lev%d(i,j,k))
+          tw = (u_l*u_l + v_l*v_l) / r_lev%d(i,j,k) + &
+            2.0_r8 * omega * u_l * cos(mesh%full_lat(j))
+          ll = 1.0_r8 / (1.0_r8 + qm_lev%d(i,j,k))
+          residual(k) = ((new_w%d(i,j,k) - old_w%d(i,j,k)) / dt - adv_w%d(i,j,k) - &
+            tw + grav_lev%d(i,j,k)) / (ll * cap_c_lev%d(i,j,k))
+        end do
+        residual(kt) = residual(kt+1)
+        residual(kb) = residual(kb-1)
+        new_p_lev%d(i,j,kt) = ptop
+        do k = mesh%full_kds, mesh%full_kde
+          new_p_lev%d(i,j,k+1) = new_p_lev%d(i,j,k) + 0.5_r8 * new_dpi%d(i,j,k) * &
+            (residual(k) + residual(k+1))
+          if (new_p_lev%d(i,j,k+1) <= new_p_lev%d(i,j,k) .or. new_p_lev%d(i,j,k+1) <= 0.0_r8) then
+            write(*,*) 'Route2 half-pressure failure:', i, j, k, new_p_lev%d(i,j,k), new_p_lev%d(i,j,k+1)
+            call log_error('Route 2 reconstructed half pressure is not positive and monotone.', &
+              __FILE__, __LINE__, pid=proc%id_model)
+          end if
+          p_residual%d(i,j,k) = 0.5_r8 * (new_p_lev%d(i,j,k) + new_p_lev%d(i,j,k+1)) - new_p%d(i,j,k)
+        end do
+      end do
+    end do
+    end associate
+    call fill_halo(new_dstate%p)
+    call fill_halo(new_dstate%p_lev, west_halo=.false., south_halo=.false., async=.true.)
+    call perf_stop('calc_p_deep')
+
+  end subroutine calc_p_deep
 
 end module latlon_nh_mod

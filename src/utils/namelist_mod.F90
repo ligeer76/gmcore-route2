@@ -59,6 +59,10 @@ module namelist_mod
   logical         :: baroclinic               = .false.
   logical         :: hydrostatic              = .true.
   logical         :: nonhydrostatic           = .false.
+  logical         :: deep_atmosphere          = .false.
+  logical         :: deep_variable_gravity    = .false.
+  character(30)   :: deep_coordinate_version  = 'route2-v1'
+  real(r8)        :: deep_reference_ps         = 101325.0_r8
   logical         :: ideal_dry_core           = .false.
   logical         :: advection                = .false.
   logical         :: restart                  = .false.
@@ -221,6 +225,9 @@ module namelist_mod
     nlat                      , &
     nlev                      , &
     nonhydrostatic            , &
+    deep_atmosphere           , &
+    deep_variable_gravity     , &
+    deep_reference_ps         , &
     ideal_dry_core            , &
     advection                 , &
     nproc_io                  , &
@@ -407,6 +414,19 @@ contains
       hydrostatic = .not. nonhydrostatic
     end if
 
+    if (deep_atmosphere .and. (.not. baroclinic .or. .not. nonhydrostatic)) then
+      call log_error('Route 2 deep_atmosphere requires a baroclinic, nonhydrostatic configuration!', &
+        __FILE__, __LINE__)
+    end if
+    if (deep_variable_gravity .and. .not. deep_atmosphere) then
+      call log_error('deep_variable_gravity requires deep_atmosphere=.true.!', &
+        __FILE__, __LINE__)
+    end if
+    if (deep_atmosphere .and. vert_coord_scheme /= 'hybrid') then
+      call log_error('Route 2 first implementation requires vert_coord_scheme="hybrid"!', &
+        __FILE__, __LINE__)
+    end if
+
     if (advection) then
       bg_adv_scheme  = 'ffsl'
       hydrostatic    = .false.
@@ -465,6 +485,10 @@ contains
       write(*, *) 'pbl_scheme             = ', trim(pbl_scheme)
       write(*, *) 'hydrostatic            = ', to_str(hydrostatic)
       write(*, *) 'nonhydrostatic         = ', to_str(nonhydrostatic)
+      write(*, *) 'deep_atmosphere        = ', to_str(deep_atmosphere)
+      write(*, *) 'deep_variable_gravity  = ', to_str(deep_variable_gravity)
+      write(*, *) 'deep_coord_version     = ', trim(deep_coordinate_version)
+      write(*, *) 'deep_reference_ps      = ', deep_reference_ps
       write(*, *) 'ideal_dry_core         = ', to_str(ideal_dry_core)
       write(*, *) 'vert_coord_scheme      = ', trim(vert_coord_scheme)
       write(*, *) 'vert_coord_template    = ', trim(vert_coord_template)
@@ -587,6 +611,10 @@ contains
 
     call fiona_add_att(tag, 'planet', planet)
     call fiona_add_att(tag, 'nonhydrostatic', nonhydrostatic)
+    call fiona_add_att(tag, 'deep_atmosphere', merge(1, 0, deep_atmosphere))
+    call fiona_add_att(tag, 'deep_variable_gravity', merge(1, 0, deep_variable_gravity))
+    call fiona_add_att(tag, 'deep_coordinate_version', deep_coordinate_version)
+    call fiona_add_att(tag, 'deep_reference_ps', deep_reference_ps)
     call fiona_add_att(tag, 'vert_coord_scheme', vert_coord_scheme)
     if (vert_coord_scheme == 'smooth') then
       call fiona_add_att(tag, 'smooth_ref_ps_cycles', smooth_ref_ps_cycles)

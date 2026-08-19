@@ -390,8 +390,8 @@ contains
       associate (block => blocks(iblk))
       if (block%adv_batch_bg%initialized) then
         call block%adv_batch_bg%set_wind( &
-          u  =block%dstate(itime)%u_lon , & ! in
-          v  =block%dstate(itime)%v_lat , & ! in
+          u  =block%aux%u_metric_lon   , & ! in
+          v  =block%aux%v_metric_lat   , & ! in
           w  =block%aux%we_lev          , & ! in
           mfx=block%aux%mfx_lon         , & ! in
           mfy=block%aux%mfy_lat         )   ! in
@@ -411,8 +411,8 @@ contains
 
     do iblk = 1, size(blocks)
       associate (block => blocks(iblk)                    , &
-                 u     => blocks(iblk)%dstate(itime)%u_lon, & ! in
-                 v     => blocks(iblk)%dstate(itime)%v_lat, & ! in
+                 u     => blocks(iblk)%aux%u_metric_lon   , & ! in
+                 v     => blocks(iblk)%aux%v_metric_lat   , & ! in
                  mfx   => blocks(iblk)%aux%mfx_lon        , & ! in
                  mfy   => blocks(iblk)%aux%mfy_lat        , & ! in
                  mfz   => blocks(iblk)%aux%mfz_lev        )   ! in

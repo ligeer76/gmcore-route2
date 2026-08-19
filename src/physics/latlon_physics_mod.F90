@@ -244,6 +244,7 @@ contains
     call fill_halo(mgs)
     call calc_mg (block, dstate)
     call calc_dmg(block, dstate)
+    if (deep_atmosphere) call calc_deep_metrics(block, dstate)
     call calc_ph (block, dstate)
     end associate
 

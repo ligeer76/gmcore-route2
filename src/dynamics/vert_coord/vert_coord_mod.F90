@@ -29,7 +29,9 @@ module vert_coord_mod
   public vert_coord_calc_dmgdt
   public vert_coord_calc_dmgdt_lev
   public vert_coord_calc_ddmgdt
-  public hyai, hybi, hyam, hybm, nlevp
+  public hyai, hybi, hyam, hybm, amai, bmai, amam, bmam, nlevp
+  public hybrid_coord_set_deep_coefficients
+  public hybrid_coord_set_deep_reference
 
   interface
     pure real(r8) function calc_mg_interface(k, mgs, ref_ps_perb)

@@ -24,6 +24,7 @@ module latlon_space_operators_mod
   use latlon_pgf_mod
   use latlon_adv_mod
   use filter_mod
+  use deep_atmosphere_metrics_mod
 
   implicit none
 
@@ -37,6 +38,7 @@ module latlon_space_operators_mod
   public calc_dmg
   public calc_t
   public calc_rhod
+  public calc_deep_metrics
   public calc_gz
   public calc_mfz
   public calc_div
@@ -97,25 +99,26 @@ contains
       if (baroclinic    ) call calc_mg    (blocks(iblk), blocks(iblk)%dstate(itime))
       call calc_dmg                       (blocks(iblk), blocks(iblk)%dstate(itime))
       call tracer_calc_qm                 (blocks(iblk))
+      if (deep_atmosphere) call calc_deep_metrics(blocks(iblk), blocks(iblk)%dstate(itime))
       if (baroclinic    ) call calc_ph    (blocks(iblk), blocks(iblk)%dstate(itime))
       if (nonhydrostatic .and. .not. restart) then
         if (sum(blocks(iblk)%dstate(itime)%p%d) == 0) then
-          ! Set pressure to hydrostatic pressure in the initial condition.
+          ! Set pressure to physical hydrostatic pressure in the initial condition.
           call blocks(iblk)%dstate(itime)%p    %copy(blocks(iblk)%dstate(itime)%ph    , with_halo=.true.)
           call blocks(iblk)%dstate(itime)%p_lev%copy(blocks(iblk)%dstate(itime)%ph_lev, with_halo=.true.)
         end if
       end if
       if (baroclinic    ) call calc_t     (blocks(iblk), blocks(iblk)%dstate(itime))
-      call calc_mf                        (blocks(iblk), blocks(iblk)%dstate(itime), dt)
-      call calc_ke                        (blocks(iblk), blocks(iblk)%dstate(itime),     total_substeps)
-      call calc_pv                        (blocks(iblk), blocks(iblk)%dstate(itime),     total_substeps)
-      call interp_pv                      (blocks(iblk), blocks(iblk)%dstate(itime), dt, total_substeps)
-      if (baroclinic .and. (hydrostatic .or. init_hydrostatic_gz)) then
+      if (baroclinic .and. (hydrostatic .or. init_hydrostatic_gz) .and. .not. deep_atmosphere) then
         call calc_gz                      (blocks(iblk), blocks(iblk)%dstate(itime))
         call fill_halo(blocks(iblk)%dstate(itime)%gz_lev)
         call fill_halo(blocks(iblk)%dstate(itime)%gz    )
       end if
       if (baroclinic    ) call calc_rhod  (blocks(iblk), blocks(iblk)%dstate(itime))
+      call calc_mf                        (blocks(iblk), blocks(iblk)%dstate(itime), dt)
+      call calc_ke                        (blocks(iblk), blocks(iblk)%dstate(itime),     total_substeps)
+      call calc_pv                        (blocks(iblk), blocks(iblk)%dstate(itime),     total_substeps)
+      call interp_pv                      (blocks(iblk), blocks(iblk)%dstate(itime), dt, total_substeps)
     end do
 
   end subroutine operators_prepare_1
@@ -130,6 +133,7 @@ contains
 
     select case (pass)
     case (all_pass)
+      if (deep_atmosphere) call calc_deep_metrics(block, dstate)
       call calc_mf                        (block, dstate, dt)
       call calc_ke                        (block, dstate,     substep)
       call calc_pv                        (block, dstate,     substep)
@@ -143,6 +147,8 @@ contains
       call interp_pv                      (block, dstate, dt, substep)
     case (backward_pass)
       if (hydrostatic   ) call calc_gz    (block, dstate)
+      if (deep_atmosphere) call calc_deep_metrics(block, dstate)
+      if (deep_atmosphere) call calc_ph(block, dstate)
       if (baroclinic    ) call calc_rhod  (block, dstate)
     end select
 
@@ -185,6 +191,40 @@ contains
 
   end subroutine calc_mg
 
+  subroutine calc_deep_metrics(block, dstate)
+
+    type(latlon_block_type), intent(inout) :: block
+    type(latlon_dstate_type), intent(in) :: dstate
+
+    integer k
+
+    call perf_start('calc_deep_metrics')
+
+    associate (mesh     => block%mesh       , &
+               gz       => dstate%gz        , & ! in: physical geopotential Phi
+               gz_lev   => dstate%gz_lev    , &
+               r        => block%aux%r      , &
+               r_lev    => block%aux%r_lev  , &
+               chi      => block%aux%chi    , &
+               chi_lev  => block%aux%chi_lev, &
+               grav     => block%aux%grav   , &
+               grav_lev => block%aux%grav_lev, &
+               cap_c    => block%aux%cap_c  , &
+               cap_c_lev=> block%aux%cap_c_lev, &
+               jac      => block%aux%jac    , &
+               jac_lev  => block%aux%jac_lev, &
+               dchi     => block%aux%dchi   )
+    call deep_metrics_from_geopotential(gz%d, r%d, chi%d, grav%d, cap_c%d, jac%d)
+    call deep_metrics_from_geopotential(gz_lev%d, r_lev%d, chi_lev%d, grav_lev%d, cap_c_lev%d, jac_lev%d)
+    do k = mesh%full_kds, mesh%full_kde
+      dchi%d(:,:,k) = chi_lev%d(:,:,k) - chi_lev%d(:,:,k+1)
+    end do
+    end associate
+
+    call perf_stop('calc_deep_metrics')
+
+  end subroutine calc_deep_metrics
+
   subroutine calc_ph(block, dstate)
 
     type(latlon_block_type), intent(inout) :: block
@@ -199,6 +239,9 @@ contains
                mg_lev  => dstate%mg_lev       , & ! in
                dmg     => dstate%dmg          , & ! in
                qm      => tracers(block%id)%qm, & ! in
+               jac_lev => block%aux%jac_lev   , & ! in
+               ph_dry_lev => dstate%ph_dry_lev, & ! out
+               ph_dry  => dstate%ph_dry       , & ! out
                ph_lev  => dstate%ph_lev       , & ! out
                ph      => dstate%ph           )   ! out
     is = mesh%full_ids - 1
@@ -206,11 +249,19 @@ contains
     js = mesh%full_jds - merge(0, 1, mesh%has_south_pole())
     je = mesh%full_jde + merge(0, 1, mesh%has_north_pole())
     k = mesh%half_kds
-    ph_lev%d(:,:,k) = mg_lev%d(:,:,k)
+    ph_dry_lev%d(:,:,k) = mg_lev%d(:,:,k)
+    ph_lev%d(:,:,k) = ph_dry_lev%d(:,:,k)
     do k = mesh%half_kds + 1, mesh%half_kde
       do j = js, je
         do i = is, ie
-          ph_lev%d(i,j,k) = ph_lev%d(i,j,k-1) + dmg%d(i,j,k-1) * (1 + qm%d(i,j,k-1))
+          if (deep_atmosphere) then
+            ph_dry_lev%d(i,j,k) = ph_dry_lev%d(i,j,k-1) + 2.0_r8 * dmg%d(i,j,k-1) / &
+              (jac_lev%d(i,j,k-1) + jac_lev%d(i,j,k))
+          else
+            ph_dry_lev%d(i,j,k) = ph_dry_lev%d(i,j,k-1) + dmg%d(i,j,k-1)
+          end if
+          ph_lev%d(i,j,k) = ph_lev%d(i,j,k-1) + &
+            (ph_dry_lev%d(i,j,k) - ph_dry_lev%d(i,j,k-1)) * (1 + qm%d(i,j,k-1))
         end do
       end do
     end do
@@ -218,6 +269,7 @@ contains
       do j = js, je
         do i = is, ie
           ph%d(i,j,k) = 0.5_r8 * (ph_lev%d(i,j,k) + ph_lev%d(i,j,k+1))
+          ph_dry%d(i,j,k) = 0.5_r8 * (ph_dry_lev%d(i,j,k) + ph_dry_lev%d(i,j,k+1))
         end do
       end do
     end do
@@ -240,6 +292,21 @@ contains
     real(r8) pole   (block%mesh%full_kds:block%mesh%full_kde)
 
     call perf_start('calc_omg')
+
+    if (deep_atmosphere) then
+      ! Physics consumes ordinary pressure velocity.  mfz_lev is the Route 2
+      ! Pi-mass flux, so the instantaneous coordinate conversion is 1/J.
+      call latlon_interp(block%aux%mfz_lev, block%aux%omg)
+      do k = block%mesh%full_kds, block%mesh%full_kde
+        do j = block%mesh%full_jds, block%mesh%full_jde
+          do i = block%mesh%full_ids, block%mesh%full_ide
+            block%aux%omg%d(i,j,k) = block%aux%omg%d(i,j,k) / block%aux%jac%d(i,j,k)
+          end do
+        end do
+      end do
+      call perf_stop('calc_omg')
+      return
+    end if
 
     associate (mesh  => block%mesh   , &
                ph    => dstate%ph    , & ! in
@@ -355,11 +422,16 @@ contains
     associate (mesh   => block%mesh    , &
                gz_lev => dstate%gz_lev , & ! in
                dmg    => dstate%dmg    , & ! in
+               dchi   => block%aux%dchi, & ! in
                rhod   => block%aux%rhod)   ! out
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%full_jds, mesh%full_jde + merge(0, 1, mesh%has_north_pole())
         do i = mesh%full_ids, mesh%full_ide + 1
-          rhod%d(i,j,k) = dmg%d(i,j,k) / (gz_lev%d(i,j,k) - gz_lev%d(i,j,k+1))
+          if (deep_atmosphere) then
+            rhod%d(i,j,k) = dmg%d(i,j,k) / dchi%d(i,j,k)
+          else
+            rhod%d(i,j,k) = dmg%d(i,j,k) / (gz_lev%d(i,j,k) - gz_lev%d(i,j,k+1))
+          end if
         end do
       end do
     end do
@@ -383,6 +455,8 @@ contains
                dmf         => block%aux%dmf    , & ! in
                dmgsdt      => dtend%dmgsdt     , & ! in
                mfz_lev     => block%aux%mfz_lev)   ! out
+    mfz_lev%d(:,:,mesh%half_kds) = 0.0_r8
+    mfz_lev%d(:,:,mesh%half_kde) = 0.0_r8
     do k = mesh%half_kds + 1, mesh%half_kde - 1
       do j = mesh%full_jds, mesh%full_jde
         do i = mesh%full_ids, mesh%full_ide
@@ -713,18 +787,35 @@ contains
                u_lat   => block%aux%u_lat  , & ! out
                v_lon   => block%aux%v_lon  , & ! out
                mfx_lon => block%aux%mfx_lon, & ! out
-               mfy_lat => block%aux%mfy_lat)   ! out
+               mfy_lat => block%aux%mfy_lat, & ! out
+               mfx_mom_lon => block%aux%mfx_mom_lon, & ! out
+               mfy_mom_lat => block%aux%mfy_mom_lat, & ! out
+               u_metric_lon => block%aux%u_metric_lon, & ! out
+               v_metric_lat => block%aux%v_metric_lat, & ! out
+               r       => block%aux%r)       ! in
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole + merge(0, 1, mesh%has_north_pole())
         do i = mesh%half_ids - 1, mesh%half_ide
-          mfx_lon%d(i,j,k) = dmg_lon%d(i,j,k) * u_lon%d(i,j,k)
+          mfx_mom_lon%d(i,j,k) = dmg_lon%d(i,j,k) * u_lon%d(i,j,k)
+          if (deep_atmosphere) then
+            u_metric_lon%d(i,j,k) = radius / deep_r_ref_full(k) * u_lon%d(i,j,k)
+          else
+            u_metric_lon%d(i,j,k) = u_lon%d(i,j,k)
+          end if
+          mfx_lon%d(i,j,k) = dmg_lon%d(i,j,k) * u_metric_lon%d(i,j,k)
         end do
       end do
     end do
     do k = mesh%full_kds, mesh%full_kde
       do j = mesh%half_jds - merge(0, 1, mesh%has_south_pole()), mesh%half_jde
         do i = mesh%full_ids, mesh%full_ide + 1
-          mfy_lat%d(i,j,k) = dmg_lat%d(i,j,k) * v_lat%d(i,j,k)
+          mfy_mom_lat%d(i,j,k) = dmg_lat%d(i,j,k) * v_lat%d(i,j,k)
+          if (deep_atmosphere) then
+            v_metric_lat%d(i,j,k) = radius / deep_r_ref_full(k) * v_lat%d(i,j,k)
+          else
+            v_metric_lat%d(i,j,k) = v_lat%d(i,j,k)
+          end if
+          mfy_lat%d(i,j,k) = dmg_lat%d(i,j,k) * v_metric_lat%d(i,j,k)
         end do
       end do
     end do
@@ -790,6 +881,17 @@ contains
           end do
         end do
       end if
+    end if
+    if (deep_atmosphere) then
+      ! curl_operator is the shallow-sphere curl at radius a.  The deep
+      ! relative vorticity is (a/r) curl_a; planetary f is not rescaled.
+      do k = mesh%full_kds, mesh%full_kde
+        do j = mesh%half_jds, mesh%half_jde
+          do i = mesh%half_ids, mesh%half_ide
+            vor%d(i,j,k) = vor%d(i,j,k) * radius / deep_r_ref_full(k)
+          end do
+        end do
+      end do
     end if
     end associate
 
@@ -1046,8 +1148,8 @@ contains
     call perf_start('calc_coriolis')
 
     associate (mesh    => block%mesh       , &
-               mfx_lon => block%aux%mfx_lon, & ! in
-               mfy_lat => block%aux%mfy_lat, & ! in
+               mfx_lon => block%aux%mfx_mom_lon, & ! in: DeltaPi V
+               mfy_lat => block%aux%mfy_mom_lat, & ! in: DeltaPi V
                pv_lon  => block%aux%pv_lon , & ! in
                pv_lat  => block%aux%pv_lat , & ! in
                dudt    => dtend%dudt       , & ! out
@@ -1118,6 +1220,7 @@ contains
       do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
         do i = mesh%half_ids, mesh%half_ide
           tmp = -(ke%d(i+1,j,k) - ke%d(i,j,k)) / mesh%de_lon(j)
+          if (deep_atmosphere) tmp = tmp * radius / deep_r_ref_full(k)
           dudt%d(i,j,k) = dudt%d(i,j,k) + tmp
 #ifdef OUTPUT_H1_DTEND
           dtend%dudt_dkedx%d(i,j,k) = tmp
@@ -1129,6 +1232,7 @@ contains
       do j = mesh%half_jds, mesh%half_jde
         do i = mesh%full_ids, mesh%full_ide
           tmp = -(ke%d(i,j+1,k) - ke%d(i,j,k)) / mesh%de_lat(j)
+          if (deep_atmosphere) tmp = tmp * radius / deep_r_ref_full(k)
           dvdt%d(i,j,k) = dvdt%d(i,j,k) + tmp
 #ifdef OUTPUT_H1_DTEND
           dtend%dvdt_dkedy%d(i,j,k) = tmp
@@ -1185,7 +1289,12 @@ contains
                ptfy    => block%adv_batch_pt%qmfy, & ! out
                ptfz    => block%adv_batch_pt%qmfz, & ! out
                dptdt   => dtend%dptdt            )   ! out
-    call block%adv_batch_pt%set_wind(u=u_lon, v=v_lat, mfx=mfx_lon, mfy=mfy_lat, mfz=mfz_lev, m=dmg, dt=dt)
+    if (deep_atmosphere) then
+      call block%adv_batch_pt%set_wind(u=block%aux%u_metric_lon, v=block%aux%v_metric_lat, &
+        mfx=mfx_lon, mfy=mfy_lat, mfz=mfz_lev, m=dmg, dt=dt)
+    else
+      call block%adv_batch_pt%set_wind(u=u_lon, v=v_lat, mfx=mfx_lon, mfy=mfy_lat, mfz=mfz_lev, m=dmg, dt=dt)
+    end if
     call swift_prepare(block%adv_batch_pt, dt)
     call latlon_adv_calc_tracer_hflx(block%adv_batch_pt, pt, ptfx, ptfy, dt)
     call div_operator(ptfx, ptfy, dptdt)
@@ -1255,6 +1364,8 @@ contains
                mfz_lev     => block%aux%mfz_lev    , & ! in
                mfz_lev_lon => block%aux%mfz_lev_lon, & ! out
                mfz_lev_lat => block%aux%mfz_lev_lat, & ! out
+               w           => dstate%w              , & ! in
+               r           => block%aux%r            , & ! in
                dudt        => dtend%dudt           , & ! out
                dvdt        => dtend%dvdt           )   ! out
     call latlon_interp(mfz_lev, mfz_lev_lon)
@@ -1287,6 +1398,27 @@ contains
         end do
       end do
     end do
+    if (deep_atmosphere) then
+      do k = mesh%full_kds, mesh%full_kde
+        do j = mesh%full_jds_no_pole, mesh%full_jde_no_pole
+          do i = mesh%half_ids, mesh%half_ide
+            tmp = -(dstate%u_lon%d(i,j,k) / (0.5_r8 * (r%d(i,j,k) + r%d(i+1,j,k))) + &
+              2.0_r8 * omega * cos(mesh%full_lat(j))) * &
+              0.5_r8 * (w%d(i,j,k) + w%d(i+1,j,k))
+            dudt%d(i,j,k) = dudt%d(i,j,k) + tmp
+          end do
+        end do
+      end do
+      do k = mesh%full_kds, mesh%full_kde
+        do j = mesh%half_jds, mesh%half_jde
+          do i = mesh%full_ids, mesh%full_ide
+            tmp = -dstate%v_lat%d(i,j,k) / (0.5_r8 * (r%d(i,j,k) + r%d(i,j+1,k))) * &
+              0.5_r8 * (w%d(i,j,k) + w%d(i,j+1,k))
+            dvdt%d(i,j,k) = dvdt%d(i,j,k) + tmp
+          end do
+        end do
+      end do
+    end if
     end associate
 
     call perf_stop('calc_wedudlev_wedvdlev')

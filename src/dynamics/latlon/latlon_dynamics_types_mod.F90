@@ -41,6 +41,11 @@ module dynamics_types_mod
     type(latlon_field3d_type) mg
     type(latlon_field3d_type) mg_lev
     type(latlon_field2d_type) mgs
+    ! Ordinary dry hydrostatic pressure pi_h.  In Route 2 this is distinct
+    ! from the prognostic deep dry-mass coordinate stored in mg/mg_lev/mgs.
+    type(latlon_field3d_type) ph_dry
+    type(latlon_field3d_type) ph_dry_lev
+    type(latlon_field2d_type) phs_dry
     type(latlon_field3d_type) ph
     type(latlon_field3d_type) ph_lev
     type(latlon_field2d_type) phs
@@ -162,6 +167,14 @@ module dynamics_types_mod
     type(latlon_field3d_type) t           ! Temperature (K)
     type(latlon_field3d_type) tv          ! Virtual temperature (K)
     type(latlon_field3d_type) rhod        ! Dry-air density (kg m-3)
+    ! Route 2 geometry diagnosed from prognostic geopotential.
+    type(latlon_field3d_type) r, r_lev
+    type(latlon_field3d_type) chi, chi_lev
+    type(latlon_field3d_type) grav, grav_lev
+    type(latlon_field3d_type) cap_c, cap_c_lev
+    type(latlon_field3d_type) jac, jac_lev
+    type(latlon_field3d_type) dchi
+    type(latlon_field3d_type) p_solver_residual
     type(latlon_field3d_type) ke          ! Kinetic energy
     type(latlon_field3d_type) pv_lon      ! Potential vorticity on zonal edge
     type(latlon_field3d_type) pv_lat      ! Potential vorticity on merdional edge
@@ -175,6 +188,11 @@ module dynamics_types_mod
     type(latlon_field3d_type) mfz_lev_lat ! Vertical coordinate speed multiplied by 𝛛π/𝛛η on merdional edge
     type(latlon_field3d_type) mfx_lon     ! Normal mass flux on zonal edge
     type(latlon_field3d_type) mfy_lat     ! Normal mass flux on merdional edge
+    ! Momentum-form flux view: Delta Pi V = (r/a) F_mass.
+    type(latlon_field3d_type) mfx_mom_lon
+    type(latlon_field3d_type) mfy_mom_lat
+    type(latlon_field3d_type) u_metric_lon ! (a/r)u for trajectories/CFL
+    type(latlon_field3d_type) v_metric_lat ! (a/r)v for trajectories/CFL
     type(latlon_field3d_type) vor         ! Vorticity (s-1)
     type(latlon_field3d_type) pv          ! Potential vorticity
     type(latlon_field3d_type) div         ! Divergence (s-1)
@@ -222,7 +240,7 @@ contains
 
     call this%clear()
 
-    this%fields = array(30)
+    this%fields = array(40)
 
     call append_field(this%fields                                            , &
       name              ='u_lon'                                             , &
@@ -374,6 +392,39 @@ contains
         restart         =.true.                                              , &
         field           =this%mgs                                            )
     end if
+    if (baroclinic) then
+      call append_field(this%fields                                          , &
+        name            ='ph_dry'                                            , &
+        long_name       ='Ordinary dry hydrostatic pressure'                 , &
+        units           ='Pa'                                                , &
+        loc             ='cell'                                              , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h0'                                                , &
+        restart         =.false.                                             , &
+        field           =this%ph_dry                                         )
+      call append_field(this%fields                                          , &
+        name            ='ph_dry_lev'                                        , &
+        long_name       ='Ordinary dry hydrostatic pressure'                 , &
+        units           ='Pa'                                                , &
+        loc             ='lev'                                               , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h1'                                                , &
+        restart         =.false.                                             , &
+        field           =this%ph_dry_lev                                     )
+      call append_field(this%fields                                          , &
+        name            ='phs_dry'                                           , &
+        long_name       ='Ordinary dry hydrostatic surface pressure'         , &
+        units           ='Pa'                                                , &
+        loc             ='cell'                                              , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          ='h0'                                                , &
+        restart         =.false.                                             , &
+        field           =this%phs_dry                                        )
+      call this%phs_dry%link(this%ph_dry_lev, mesh%half_nlev)
+    end if
     if (baroclinic .or. advection) then
       call append_field(this%fields                                          , &
         name            ='ph'                                                , &
@@ -506,6 +557,13 @@ contains
         restart         =.false.                                             , &
         field           =this%ps                                             )
         call this%ps%link(this%p_lev, mesh%half_nlev)
+    end if
+    if (deep_atmosphere) then
+      this%mgs%long_name    = 'Deep dry-mass surface coordinate Pi_m,s'
+      this%mg%long_name     = 'Deep dry-mass coordinate Pi_m'
+      this%mg_lev%long_name = 'Deep dry-mass interface coordinate Pi_m'
+      this%dmg%long_name    = 'Deep dry-mass layer thickness Delta Pi_m'
+      this%dmg_lev%long_name= 'Deep dry-mass full-to-full thickness'
     end if
 
   end subroutine latlon_dstate_init
@@ -1017,7 +1075,7 @@ contains
 
     call this%clear()
 
-    this%fields = array(50)
+    this%fields = array(80)
 
     if (use_smag_damp) then
       call append_field(this%fields                                          , &
@@ -1299,6 +1357,33 @@ contains
         restart         =.false.                                             , &
         field           =this%rhod                                           )
     end if
+    if (deep_atmosphere) then
+      call append_field(this%fields, name='r', long_name='Radius', units='m', &
+        loc='cell', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%r)
+      call append_field(this%fields, name='r_lev', long_name='Radius', units='m', &
+        loc='lev', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%r_lev)
+      call append_field(this%fields, name='chi', long_name='Deep vertical geometry coordinate', &
+        units='m2 s-2', loc='cell', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%chi)
+      call append_field(this%fields, name='chi_lev', long_name='Deep vertical geometry coordinate', &
+        units='m2 s-2', loc='lev', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%chi_lev)
+      call append_field(this%fields, name='grav', long_name='Local gravitational acceleration', &
+        units='m s-2', loc='cell', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%grav)
+      call append_field(this%fields, name='grav_lev', long_name='Local gravitational acceleration', &
+        units='m s-2', loc='lev', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%grav_lev)
+      call append_field(this%fields, name='cap_c', long_name='Deep vertical pressure-gradient metric C', &
+        units='m s-2', loc='cell', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%cap_c)
+      call append_field(this%fields, name='cap_c_lev', long_name='Deep vertical pressure-gradient metric C', &
+        units='m s-2', loc='lev', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%cap_c_lev)
+      call append_field(this%fields, name='jac', long_name='Jacobian dchi/dPhi', units='1', &
+        loc='cell', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%jac)
+      call append_field(this%fields, name='jac_lev', long_name='Jacobian dchi/dPhi', units='1', &
+        loc='lev', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%jac_lev)
+      call append_field(this%fields, name='dchi', long_name='Deep geometric layer thickness', &
+        units='m2 s-2', loc='cell', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%dchi)
+      call append_field(this%fields, name='p_solver_residual', &
+        long_name='Half-pressure reconstruction minus EOS full pressure', &
+        units='Pa', loc='cell', mesh=mesh, halo=halo, output='h1', restart=.false., field=this%p_solver_residual)
+    end if
     call append_field(this%fields                                            , &
       name              ='we_lev'                                            , &
       long_name         ='Vertical coordinate speed'                         , &
@@ -1491,6 +1576,30 @@ contains
       output            ='h1'                                                , &
       restart           =.false.                                             , &
       field             =this%mfy_lat                                        )
+    call append_field(this%fields                                            , &
+        name            ='mfx_mom_lon'                                       , &
+        long_name       ='Zonal momentum-form mass flux'                     , &
+        units           ='Pa m s-1'                                          , &
+        loc             ='lon'                                               , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          =''                                                  , &
+        restart         =.false.                                             , &
+        field           =this%mfx_mom_lon                                    )
+    call append_field(this%fields                                            , &
+        name            ='mfy_mom_lat'                                       , &
+        long_name       ='Meridional momentum-form mass flux'                , &
+        units           ='Pa m s-1'                                          , &
+        loc             ='lat'                                               , &
+        mesh            =mesh                                                , &
+        halo            =halo                                                , &
+        output          =''                                                  , &
+        restart         =.false.                                             , &
+        field           =this%mfy_mom_lat                                    )
+    call append_field(this%fields, name='u_metric_lon', long_name='Metric zonal velocity', &
+      units='m s-1', loc='lon', mesh=mesh, halo=halo, output='', restart=.false., field=this%u_metric_lon)
+    call append_field(this%fields, name='v_metric_lat', long_name='Metric meridional velocity', &
+      units='m s-1', loc='lat', mesh=mesh, halo=halo, output='', restart=.false., field=this%v_metric_lat)
     if (.not. advection .and. .not. use_vor_damp) then
       call append_field(this%fields                                          , &
         name            ='vor'                                               , &
@@ -1744,6 +1853,12 @@ contains
         output          ='h1'                                                , &
         restart         =.false.                                             , &
         field           =this%adv_gz_lev                                     )
+    end if
+    if (deep_atmosphere) then
+      this%mfx_lon%long_name = 'Route 2 continuity zonal dry-mass flux (a/r) DeltaPi u'
+      this%mfy_lat%long_name = 'Route 2 continuity meridional dry-mass flux (a/r) DeltaPi v'
+      this%mfz_lev%long_name = 'Deep dry-mass coordinate velocity dot Pi_m'
+      this%omg%long_name = 'Ordinary physical pressure velocity d pi_h/dt'
     end if
 
   end subroutine latlon_aux_array_init

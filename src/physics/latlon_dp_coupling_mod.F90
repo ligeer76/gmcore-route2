@@ -93,11 +93,22 @@ contains
             pstate%pk     (icol,k) = dstate %ph    %d(i,j,k)**rd_o_cpd / pk0
             pstate%lnp    (icol,k) = log(dstate%ph %d(i,j,k))
             pstate%dp     (icol,k) = dstate %ph_lev%d(i,j,k+1) - dstate%ph_lev%d(i,j,k)
-            pstate%dp_dry (icol,k) = dstate %dmg   %d(i,j,k)
+            if (deep_atmosphere) then
+              pstate%dp_dry(icol,k) = dstate%ph_dry_lev%d(i,j,k+1) - &
+                                      dstate%ph_dry_lev%d(i,j,k)
+            else
+              pstate%dp_dry(icol,k) = dstate%dmg%d(i,j,k)
+            end if
             pstate%omg    (icol,k) = aux    %omg   %d(i,j,k)
-            pstate%z      (icol,k) = dstate %gz    %d(i,j,k) / g
-            pstate%dz     (icol,k) = (dstate%gz_lev%d(i,j,k) - dstate%gz_lev%d(i,j,k+1)) / g
-            pstate%rhod   (icol,k) = pstate%dp_dry(icol,k) / pstate%dz(icol,k) / g
+            if (deep_atmosphere) then
+              pstate%z   (icol,k) = aux%r%d(i,j,k) - radius
+              pstate%dz  (icol,k) = aux%r_lev%d(i,j,k) - aux%r_lev%d(i,j,k+1)
+              pstate%rhod(icol,k) = aux%rhod%d(i,j,k)
+            else
+              pstate%z   (icol,k) = dstate%gz%d(i,j,k) / g
+              pstate%dz  (icol,k) = (dstate%gz_lev%d(i,j,k) - dstate%gz_lev%d(i,j,k+1)) / g
+              pstate%rhod(icol,k) = pstate%dp_dry(icol,k) / pstate%dz(icol,k) / g
+            end if
             icol = icol + 1
           end do
         end do
@@ -258,7 +269,11 @@ contains
         icol = 1
         do j = mesh%full_jds, mesh%full_jde
           do i = mesh%full_ids, mesh%full_ide
-            pdtend%dmgsdt%d(i,j) = ptend%dpsdt(icol)
+            if (deep_atmosphere) then
+              pdtend%dmgsdt%d(i,j) = block%aux%jac_lev%d(i,j,mesh%half_kde) * ptend%dpsdt(icol)
+            else
+              pdtend%dmgsdt%d(i,j) = ptend%dpsdt(icol)
+            end if
             icol = icol + 1
           end do
         end do
